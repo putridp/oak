@@ -19,6 +19,9 @@ html,body{height:100%;margin:0;background:#0b0e14;overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}
 #view:active{cursor:grabbing}
 #cap{position:fixed;left:max(18px,2.2vw);bottom:max(14px,2.2vh);margin:0;color:#fff;font:400 15px/1.35 "Alegreya Sans","Gill Sans",sans-serif;text-shadow:0 0 6px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.6);pointer-events:none}
+#cap{transition:opacity .4s}
+.quiet #cap{opacity:0;transition:opacity 3s}
+.quiet #view{outline-color:transparent}
 </style></head><body>
 <canvas id="view" tabindex="0" role="img" aria-label="An oak growing in a field, in real time. Drag or use the arrow keys to walk around it, look down at the ground or up at the sky."></canvas>
 <p id="cap">Growing…</p>
@@ -349,7 +352,7 @@ const springDays=y=>clamp(6*seasonAnom(y,SPRING,301),-22,30), autumnDays=y=>clam
 function warp(d,a,b){return d+a*ss(25,95,d)*(1-ss(150,220,d))-b*ss(225,285,d)*(1-ss(335,365,d))}
 const seasonDay=t=>{const y=yearOf(t);return clamp(warp(doy(t),springDays(y),autumnDays(y)),0,365.99)};
 let fresh=()=>{};
-async function weatherLoop(){for(;;){let wait=30*6e4;try{await pullWeather();fresh()}catch(e){if(LIVE.H&&Date.now()-LIVE.at>20*36e5){LIVE.H=null;fresh()}wait=LIVE.H?10*6e4:60*6e4}await new Promise(r=>setTimeout(r,wait))}}
+async function weatherLoop(){for(let miss=0;;){let wait=30*6e4;try{await pullWeather();miss=0;fresh()}catch(e){if(LIVE.H&&Date.now()-LIVE.at>20*36e5){LIVE.H=null;fresh()}wait=Math.min(60,2**miss++)*6e4}await new Promise(r=>setTimeout(r,wait))}}
 async function climateLoop(){const nap=ms=>new Promise(r=>setTimeout(r,ms));settle();for(;;){const now=Date.now(),Y=yearOf(now),to=iso(now-6*DAY),want=[];
     for(let y=BASE[1];y>=BASE[0];y--)if(!CLIM[y])want.push([y,y+'-12-31']);
     for(let y=Y;y>BASE[1];y--){const end=to<y+'-12-31'?to:y+'-12-31';if(end>y+'-01-09'&&(!CLIM[y]||CLIM[y].end<end))want.push([y,end])}
@@ -638,18 +641,18 @@ void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;
   float sn=smoothstep(.45,.8,N.y)*uSnow;c=mix(c,vec3(.85),sn*.8);c=mix(c,vec3(.6),uFrost*.35);
   vec3 r=lit(c,N,vP,X,mix(uVein>0.?.46:.66,.36,uWet),.035*(1.-uDead*.7),tr,ao,aS);o=vec4(air(r,vP),1);}`;
 
-const VS_GRASS=COMMON+`in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
+const VS_GRASS=COMMON+`const mat2 T1=mat2(.878,.479,-.479,.878),T2=mat2(.423,.906,-.906,.423),T3=mat2(-.602,.799,-.799,-.602);in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
 void main(){float ca=cos(iT.w),sa=sin(iT.w);vec2 b=mat2(ca,-sa,sa,ca)*(aB.xy*iT.z)+iT.xy;float r=length(b);
-  float tus=vn(b*4.7+2.);float patchy=(.42+.9*vn(b*1.3)*vn(b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(b*9.)-.5));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV);
+  float tus=vn(T2*b*4.7+2.);float patchy=(.42+.9*vn(T3*b*1.3)*vn(T1*b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(T2*b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(T3*b*9.)-.5));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV);
   if(keep<.02||h21(b*57.3)>keep*1.6)h=0.;
   if(uBand.w>0.){float cd=length(b-uCamP.xz),q=h21(b*91.7+iT.w);if(length(vec3(b.x-uCamP.x,uCamP.y-ground(b)-h*.5,b.y-uCamP.z))<.26+h*.4)h=0.;if(q<smoothstep(uBand.z,uBand.w,cd)||q>smoothstep(uBand.x,uBand.y,cd)+.0001)h=0.;}
-  float an=aR.y*6.2831+iT.w+2.2*vn(b*3.3),t=aB.z;vec2 d=vec2(cos(an),sin(an));float bend=(.25+1.1*aR.z*aR.z)*h;vec2 wind=uWind*h*(.75+.5*vn(b*.7));
+  float an=aR.y*6.2831+iT.w+2.2*vn(T1*b*3.3),t=aB.z;vec2 d=vec2(cos(an),sin(an));float bend=(.25+1.1*aR.z*aR.z)*h;vec2 wind=uWind*h*(.75+.5*vn(T2*b*.7));
   float w=uWidth*(.6+.8*aR.x)*(1.-t*t*.92);vec2 sd=vec2(-d.y,d.x);
   vec3 p=vec3(b.x,ground(b),b.y);p.xz+=d*bend*t*t+wind*t*t+sd*aB.w*w;p.y+=h*t*(1.-.32*aR.z*aR.z*t)-.004;
-  vec3 up=normalize(vec3(-d.x*bend*2.*t,h+.001,-d.y*bend*2.*t).xyz*vec3(-1,1,-1)),s3=vec3(sd.x,0,sd.y);vN=normalize(cross(s3,up)+s3*aB.w*.55);vP=p;vC=vec4(t,aR.x,vn(b*.6),h21(b*31.));gl_Position=h==0.?vec4(2,2,2,1):uVP*vec4(p,1);}`;
+  vec3 up=normalize(vec3(-d.x*bend*2.*t,h+.001,-d.y*bend*2.*t).xyz*vec3(-1,1,-1)),s3=vec3(sd.x,0,sd.y);vN=normalize(cross(s3,up)+s3*aB.w*.55);vP=p;vC=vec4(t,aR.x,vn(T3*b*.6),h21(b*31.));gl_Position=h==0.?vec4(2,2,2,1):uVP*vec4(p,1);}`;
 const FS_GRASS=COMMON+LIGHT+`in vec3 vP,vN;in vec4 vC;out vec4 o;uniform vec3 uG0,uG1;uniform float uDeadG;
 void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;N=normalize(mix(N,vec3(0,1,0),.35));
-  vec3 c=mix(uG0,uG1,clamp(vC.z*.8+vC.y*.35,0.,1.));c*=mix(vec3(.72,.86,.95),vec3(1.22,1.1,.75),h21(vec2(vC.w,vC.y)));c=mix(c,c*vec3(.8,1.02,1.12),smoothstep(.4,.7,vn(vP.xz*.83)));float dead=step(1.-uDeadG*(.5+vn(vP.xz*2.3)),vC.w);c=mix(c,vec3(.33,.26,.14),dead*.85);c*=mix(.45,1.15,vC.x);
+  vec3 c=mix(uG0,uG1,clamp(vC.z*.8+vC.y*.35,0.,1.));c*=mix(vec3(.72,.86,.95),vec3(1.22,1.1,.75),h21(vec2(vC.w,vC.y)));c=mix(c,c*vec3(.8,1.02,1.12),smoothstep(.4,.7,vn(mat2(.819,.574,-.574,.819)*vP.xz*.83)));float dead=step(1.-uDeadG*(.5+vn(mat2(.31,.951,-.951,.31)*vP.xz*2.3)),vC.w);c=mix(c,vec3(.33,.26,.14),dead*.85);c*=mix(.45,1.15,vC.x);
   vec3 tr=c*vec3(1.1,1.25,.5)*(1.-dead*.6);float fr=uFrost*smoothstep(.15,.9,vC.x);c=mix(c,vec3(.62,.66,.7),fr*.75);c=mix(c,vec3(.88,.91,.95),uSnow*smoothstep(.35,1.,vC.x)*.55);
   float ao=mix(.42,1.,pow(vC.x,.6));vec3 r=lit(c,N,vP,X,mix(.55,.35,uWet),.035,tr,ao,mix(.35,1.,vC.x));o=vec4(air(r,vP),1);}`;
 
@@ -1105,7 +1108,7 @@ const furU=k=>({uT:k.T,uRot:[Math.cos(k.a),Math.sin(k.a)],uGr:k.gr||[k.T[0],k.T[
 function casters(vp,grass){const b={uVP:vp,uEye:[0,0,0],uMound:Sc.mound};use(P_.dWood);set({...b,...own});if(oakM.wood)draw(oakM.wood);if(Sc.stick){set({uT:[.15,0,.05,1],uRot:[1,0]});draw(stick)}
   use(P_.dLeaf);set({...b,...own});if(oakM.leaf&&oakM.leaf.c)draw(oakM.leaf);if(oakM.twig&&Sc.lf<.7)draw(oakM.twig);
   if(Sc.life){const q=Sc.life;use(P_.dThing);for(const k of q.list){if(k.air)continue;set({...b,uWind:k.sway?Sc.wind.map(v=>v*k.sway):[0,0],uSit:k.sit||[0,0,0]});draw(k.m)}use(P_.dFur);for(const k of q.fur){if(Math.hypot(k.T[0],k.T[2])>Sc.reg*1.3)continue;set({...b,...furU(k),uShells:1});draw(k.m)}}
-  if(grass){if(!gGrass){const f=[];for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)if(Math.hypot(x,z)<3.9)f.push(x,z,1.02,hash(x,z,3)*6.28);fillInst(grassSh,new Float32Array(f));gGrass=1}use(P_.dGrass);set({...b,...grassU(GR[1]),uWidth:.0013});draw(grassSh)}}
+  if(grass){if(!gGrass){const f=[];for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)if(Math.hypot(x,z)<3.9)f.push(x,z,1,hash(x,z,3)*6.28);fillInst(grassSh,new Float32Array(f));gGrass=1}use(P_.dGrass);set({...b,...grassU(GR[1]),uWidth:.0013});draw(grassSh)}}
 function shadowStep(k){gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
   const doSky=i=>{const j=shN%Q.MA,y=clamp(R2(shN,0),.015,.995),az=R2(shN,1)*TAU,h=Math.sqrt(1-y*y),d=[Math.sin(az)*h,y,-Math.cos(az)*h],l=Sc.L.at(...d);const m=orthoM(d,Sc.reg*1.25,Sc.c*.9,(hash(shN,1)-.5)*2/Q.sky,(hash(shN,2)-.5)*2/Q.sky);skyMs.set(m,j*16);skyW.set(d,j*3);skyR.set(l.map(v=>v*TAU/Q.MA),j*3);gl.bindFramebuffer(gl.FRAMEBUFFER,skySh.f[j]);gl.viewport(0,0,Q.sky,Q.sky);gl.clear(gl.DEPTH_BUFFER_BIT);casters(m,false);shN++};
   const doSun=i=>{const j=i%Q.MS,a=hash(i,7)*TAU,q=Math.sqrt(hash(i,8))*(.0047+.05*ss(.3,.7,Sc.L.w.cloud)),x=perp(Sc.L.dir),y=V.cross(Sc.L.dir,x),d=V.norm(V.add(V.add(Sc.L.dir,x,Math.cos(a)*q),y,Math.sin(a)*q));if(d[1]<.02)d[1]=.02;const m=orthoM(d,Sc.reg*1.25,Sc.c*.9,(hash(i,3)-.5)*2/Q.sun,(hash(i,4)-.5)*2/Q.sun);sunMs.set(m,j*16);gl.bindFramebuffer(gl.FRAMEBUFFER,sunSh.f[j]);gl.viewport(0,0,Q.sun,Q.sun);gl.clear(gl.DEPTH_BUFFER_BIT);casters(m,Sc.reg<7)};
@@ -1125,7 +1128,7 @@ function sweep(C,tx,ty){const fl=Math.hypot(C.f[0],C.f[2]);if(Math.abs(C.f[1])>M
 function sample(R,n,vkey,turning){
   const C=camera(),ty=Math.tan(Sc.fov/2*rad),asp=R.w/R.h,tx=ty*asp;const jx=(hal(n+1,2)-.5)*2/R.w,jy=(hal(n+1,3)-.5)*2/R.h;const ap=turning?0:lerp(.0046,.016,ss(1,4,Sc.H))*lerp(1,.25,ss(-4,-26,pit)),la=hal(n+1,5)*TAU,lr=Math.sqrt(hal(n+1,7))*ap,sx=Math.cos(la)*lr,sy=Math.sin(la)*lr,F=lerp(Sc.H<3?C.d*.985:C.d,60,ss(-6,-26,pit));
   const eye=V.add(V.add(C.e,C.x,sx),C.y,sy),ox=sx/(F*tx)+jx,oy=sy/(F*ty)+jy,near=.05,far=6000;const P=new Float32Array([1/tx,0,0,0,0,1/ty,0,0,-ox,-oy,-(far+near)/(far-near),-1,0,0,-2*far*near/(far-near),0]);const VP=mul4(P,viewM(eye,C.x,C.y,V.mul(C.f,-1)));const P0=new Float32Array(P);P0[8]=-jx;P0[9]=-jy;const vw=viewM(C.e,C.x,C.y,V.mul(C.f,-1)),VP0=mul4(P0,vw);P0[8]=P0[9]=0;R.vp=VP;R.flat=mul4(P0,vw);
-  if(R.gk!==vkey){R.gk=vkey;const hx=sweep(C,tx,ty)+.06;for(const g of GR){const f=[],a=Math.floor((C.e[0]-g.r)/g.s),b=Math.ceil((C.e[0]+g.r)/g.s),c=Math.floor((C.e[2]-g.r)/g.s),e=Math.ceil((C.e[2]+g.r)/g.s),pr=GR[GR.indexOf(g)-1];for(let i=a;i<=b;i++)for(let j=c;j<=e;j++){const x=(i+.5)*g.s,z=(j+.5)*g.s,dx=x-C.e[0],dz=z-C.e[2],l=Math.hypot(dx,dz);if(l>g.r+g.s*.75||(pr&&l<pr.r*.62-g.s*.75))continue;const q=Math.acos(clamp((dx*C.f[0]+dz*C.f[2])/(l*Math.hypot(C.f[0],C.f[2])||1),-1,1));if(l>g.s*1.5&&q>hx+Math.asin(clamp(g.s*.75/l)))continue;f.push(l,x,z,g.s*1.02,Math.floor(hash(i,j,g.s*10|0)*4)*Math.PI/2)}
+  if(R.gk!==vkey){R.gk=vkey;const hx=sweep(C,tx,ty)+.06;for(const g of GR){const f=[],a=Math.floor((C.e[0]-g.r)/g.s),b=Math.ceil((C.e[0]+g.r)/g.s),c=Math.floor((C.e[2]-g.r)/g.s),e=Math.ceil((C.e[2]+g.r)/g.s),pr=GR[GR.indexOf(g)-1];for(let i=a;i<=b;i++)for(let j=c;j<=e;j++){const x=(i+.5)*g.s,z=(j+.5)*g.s,dx=x-C.e[0],dz=z-C.e[2],l=Math.hypot(dx,dz);if(l>g.r+g.s*.75||(pr&&l<pr.r*.62-g.s*.75))continue;const q=Math.acos(clamp((dx*C.f[0]+dz*C.f[2])/(l*Math.hypot(C.f[0],C.f[2])||1),-1,1));if(l>g.s*1.5&&q>hx+Math.asin(clamp(g.s*.75/l)))continue;f.push(l,x,z,g.s*1,Math.floor(hash(i,j,g.s*10|0)*4)*Math.PI/2)}
       const o=[];const ord=[];for(let i=0;i<f.length;i+=5)ord.push(i);ord.sort((p,q)=>f[p]-f[q]);for(const i of ord)o.push(f[i+1],f[i+2],f[i+3],f[i+4]);fillInst(g.m,new Float32Array(o))}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.raw.b);gl.viewport(0,0,R.w,R.h);gl.clearDepth(1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
   tex(0,skyT);tex(1,noiseTex,gl.TEXTURE_3D);tex(2,sunSh.t,gl.TEXTURE_2D_ARRAY);tex(3,skySh.t,gl.TEXTURE_2D_ARRAY);
@@ -1180,8 +1183,10 @@ let full=null,quick=null,slot=0,n=0,fade=1,last=0,moving=0,vk=0,vel=0,dirty=true
 const quickK=()=>ms>60?.5:ms>34?.7:1;
 function sizes(){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1,k=Math.min(d,Math.sqrt(8.3e6/(w*h)))*scale,W=Math.max(2,Math.round(w*k)),H=Math.max(2,Math.round(h*k));if(cv.width!==W||cv.height!==H||!full){cv.width=W;cv.height=H;if(full)full.free();if(quick)quick.free();full=rig(W,H);quick=null;n=0;fade=1;vk++;if(Sc)caption()}}
 function quickRig(){const k=quickK(),W=Math.max(2,cv.width*k|0),H=Math.max(2,cv.height*k|0);if(!quick||Math.abs(quick.w-W)>W*.12){if(quick)quick.free();quick=quickRigOf(W,H)}return quick}
-const drift=()=>{const a=Math.abs(Sc.L.k.sun.alt);return fixed!==null?1e12:Sc.life.busy?14e3:a<9?3e4:6e4};
+const drift=()=>{const a=Math.abs(Sc.L.k.sun.alt);return fixed!==null?1e12:Sc.life.busy?14e3:a<9?3e4:15e4};
 const UP=-76,DOWN=80;let vel2=0,py=0;
+// A new exposure behind the present one. Asked for early when fresh weather or a new random number comes in.
+let due=false;function renew(){due=false;const y=yaw;prepare(nowT());yaw=y;caption();slot=1-slot;n=0;fade=0;vk++}
 let dead=false,lag=60;
 function frame(ts){if(dead)return;requestAnimationFrame(frame);if(document.hidden){last=ts;return}
   try{sizes();if(!Sc||stale){stale=false;if(quick)quick.live=false;prepare(nowT());caption();n=0;vk++}
@@ -1192,6 +1197,7 @@ function frame(ts){if(dead)return;requestAnimationFrame(frame);if(document.hidde
       // begin from the finished picture if there is one, so nothing changes as you start to turn
       if(!R.live)carry(R,n>=16&&full.flat?accTex(full,slot):null,n>=16&&full.flat?full.flat:null);else carry(R,null,R.last);
       R.live=true;show(R,R.his[R.pp].t,null,1);n=0;fade=1;if(ts-gap<400)ms=ms*.9+(ts-gap)*.1;gap=ts;return}
+    if(due&&fade>=1&&n>=Math.min(64,Q.N)){renew();return}
     if(n<Q.N){if(n>3&&raw<3000)lag=lag*.85+raw*.15;if(n>12&&lag>230&&scale>.45){scale*=.78;lag=60;return} // too much for this graphics card, so use fewer pixels
       const per=n<8?1:ms<14?2:1;for(let i=0;i<per&&n<Q.N;i++){shadowStep(sh++);sample(full,n,vk);accumulate(full,slot,n);n++}
       if(fade<1){ // a new exposure is building behind the old one
@@ -1200,8 +1206,11 @@ function frame(ts){if(dead)return;requestAnimationFrame(frame);if(document.hidde
       else show(full,accTex(full,slot),null,1);
       if(n>=Q.N)doneAt=ts;return}
     if(fade<1){fade=Math.min(1,fade+dt/3);show(full,accTex(full,slot),accTex(full,1-slot),fade);return}
-    if(ts-doneAt>drift()){const y=yaw;prepare(nowT());yaw=y;caption();slot=1-slot;n=0;fade=0;vk++}
-  }catch(e){dead=true;cap.textContent='The picture could not be drawn here. '+(e&&e.message||'');throw e}}
+    if(ts-doneAt>drift())renew()
+  }catch(e){dead=true;document.body.classList.remove('quiet');cap.textContent='The picture could not be drawn here. '+(e&&e.message||'');throw e}}
+// The caption, and the outline left by the arrow keys, fade after twenty seconds and come back when you touch anything
+let hush=0;const wake=()=>{document.body.classList.remove('quiet');clearTimeout(hush);hush=setTimeout(()=>{if(!dead)document.body.classList.add('quiet')},2e4)};
+for(const k of['pointermove','pointerdown','keydown','hashchange','focus'])addEventListener(k,wake,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});wake();
 let held=false,sh=0,qn=0,gap=0,px=0,pt=0;
 cv.addEventListener('pointerdown',e=>{held=true;px=e.clientX;py=e.clientY;pt=e.timeStamp;vel=vel2=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!held)return;const dx=e.clientX-px,dy=e.clientY-py,k=-dx*.22,j=-dy*.16;if(!dx&&!dy)return;yaw+=k;pit=clamp(pit+j,UP,DOWN);const q=Math.max(8,e.timeStamp-pt)/1000;vel=lerp(vel,clamp(k/q,-140,140),.5);vel2=lerp(vel2,clamp(j/q,-90,90),.5);px=e.clientX;py=e.clientY;pt=e.timeStamp;moving=performance.now();vk++});
@@ -1210,6 +1219,6 @@ cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];con
 addEventListener('hashchange',()=>{readHash();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 self.oak3={guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
-if(!self.__still){fresh=()=>{if(fixed===null&&n>=Q.N)doneAt=-1e12};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
+if(!self.__still){fresh=()=>{if(fixed===null)due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
 })()}catch(e){document.getElementById('cap').textContent='The picture could not be drawn here. '+e.message;console.error(e)}</script></body></html>
