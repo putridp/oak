@@ -323,11 +323,28 @@ async function pullWeather(){
   const h=j.hourly;if(!h||!Array.isArray(h.time)||h.time.length<24||!Array.isArray(h.temperature_2m)||!Array.isArray(h.cloud_cover))throw 0;
   LIVE.t0=h.time[0]*1000;LIVE.n=h.time.length;LIVE.H=h;LIVE.at=Date.now()}
 // Real weather at a moment, in the same terms as the imagined kind, or null if there is none.
-function realWx(t){const h=LIVE.H;if(!h)return null;const x=(t-LIVE.t0)/36e5,i=Math.floor(x),f=x-i;if(i<0||i+1>=LIVE.n)return null;
-  const num=(a,k)=>{const v=a&&a[k];return typeof v==='number'&&isFinite(v)?v:null},at=(a,d)=>{const p=num(a,i),q=num(a,i+1);return p===null||q===null?d:lerp(p,q,f)};
-  const temp=at(h.temperature_2m,null),cl=at(h.cloud_cover,null);if(temp===null||cl===null)return null;
-  const mm=num(h.precipitation,i+1)||0,vis=at(h.visibility,2e4);
-  return{cloud:clamp(cl/100),wet:mm<.1?0:clamp(.12+Math.sqrt(mm)*.34),temp,wind:clamp(at(h.wind_speed_10m,12)/55),fog:1-ss(250,1800,vis),snow:(num(h.snowfall,i+1)||0)>0,depth:Math.max(0,at(h.snow_depth,0)*100),real:true}}
+// Recent hours come from the service. Older days come from the record kept beside this page.
+const SHORT={temperature_2m:'t',precipitation:'p',snowfall:'s',snow_depth:'d',cloud_cover:'c',visibility:'v',wind_speed_10m:'w'};
+function hourly(k,ms){const i=Math.round((ms-LIVE.t0)/36e5),h=LIVE.H;let v;if(h&&i>=0&&i<LIVE.n)v=h[k]&&h[k][i];else{const d=REC.wx[iso(ms)];v=d&&d[SHORT[k]]&&d[SHORT[k]][Math.floor(ms%DAY/36e5)]}return typeof v==='number'&&isFinite(v)?v:null}
+function realWx(t){const a=Math.floor(t/36e5)*36e5,b=a+36e5,f=(t-a)/36e5,at=(k,d)=>{const p=hourly(k,a),q=hourly(k,b);return p===null||q===null?d:lerp(p,q,f)};
+  const temp=at('temperature_2m',null),cl=at('cloud_cover',null);if(temp===null||cl===null)return null;
+  const mm=hourly('precipitation',b)||0,vis=at('visibility',2e4);
+  return{cloud:clamp(cl/100),wet:mm<.1?0:clamp(.12+Math.sqrt(mm)*.34),temp,wind:clamp(at('wind_speed_10m',12)/55),fog:1-ss(250,1800,vis),snow:(hourly('snowfall',b)||0)>0,depth:Math.max(0,at('snow_depth',0)*100),real:true}}
+
+// ---------- The record ----------
+// A job at GitHub saves each day's random number and weather in the folder "record" beside this page. The page reads that
+// first and only asks the outside services for what is missing, so the oak keeps its past even if they close.
+const REC={wx:{},through:0,years:new Set()};let recordRead;const recordReady=new Promise(r=>recordRead=r);
+async function recJSON(f){if(!/^https?:$/.test(location.protocol))throw 0;const c=new AbortController(),k=setTimeout(()=>c.abort(),20000);try{const r=await fetch('record/'+f,{signal:c.signal,cache:'no-cache',credentials:'omit'});if(!r.ok)throw 0;const j=await r.json();if(!j||typeof j!=='object')throw 0;return j}finally{clearTimeout(k)}}
+async function readRecord(){let got=0;const now=Date.now(),seen=Math.min(nowT(),now),n1=dayNo(seen),Y=yearOf(now);
+  const take=(k,v,r)=>{if(Array.isArray(v)&&v[0]===r&&/^[0-9a-f]{64}$/.test(v[1])&&KNOWN[k]!==v[1]){KNOWN[k]=v[1];got++}};
+  try{const o=await recJSON('turns.json');for(const k in o)if(/^\d{4}-\d\d$/.test(k))take(k,o[k],roundOf(turnTime(+k.slice(0,4),+k.slice(5))))}catch(e){}
+  for(const y of new Set([Y,Y-1,yearOf(seen),yearOf(seen-14*DAY)])){if(y<2026||y===Y-1&&REC.through>=Date.UTC(Y,0,1)&&y!==yearOf(seen)&&y!==yearOf(seen-14*DAY))continue;try{const o=await recJSON(`days-${y}.json`);for(const k in o){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;const t=Date.parse(k);REC.through=Math.max(REC.through,t);if(dayNo(t)<=n1&&dayNo(t)>n1-14)take('d'+k,o[k],roundOf(t))}}catch(e){}}
+  try{const o=await recJSON('climate.json');let c=0;for(const y in o){const v=o[y];if(!v||!Array.isArray(v.T)||!Array.isArray(v.N)||!Array.isArray(v.R)||v.T.length!==12)continue;if(!CLIM[y]||CLIM[y].end<=v.end&&JSON.stringify(CLIM[y])!==JSON.stringify(v)){CLIM[y]=v;c++}}if(c){settle();store.set('oak-climate-1',CLIM);got++}}catch(e){}
+  const w=yearOf(seen);if(seen<now-55*DAY&&w>=2026&&!REC.years.has(w)){try{Object.assign(REC.wx,await recJSON(`weather-${w}.json`));REC.years.add(w);got++}catch(e){}}
+  recordRead();return got}
+// If the daily job has stopped, say so on the page, quietly
+const behind=()=>REC.through&&Date.now()-REC.through>8*DAY?` The record was last saved on ${DF.format(REC.through)}.`:'';
 
 // Climate: each year kept as twelve monthly mean temperatures, rainfall totals and day counts.
 const BASE=[2016,2025];
@@ -353,7 +370,7 @@ function warp(d,a,b){return d+a*ss(25,95,d)*(1-ss(150,220,d))-b*ss(225,285,d)*(1
 const seasonDay=t=>{const y=yearOf(t);return clamp(warp(doy(t),springDays(y),autumnDays(y)),0,365.99)};
 let fresh=()=>{};
 async function weatherLoop(){for(let miss=0;;){let wait=30*6e4;try{await pullWeather();miss=0;fresh()}catch(e){if(LIVE.H&&Date.now()-LIVE.at>20*36e5){LIVE.H=null;fresh()}wait=Math.min(60,2**miss++)*6e4}await new Promise(r=>setTimeout(r,wait))}}
-async function climateLoop(){const nap=ms=>new Promise(r=>setTimeout(r,ms));settle();for(;;){const now=Date.now(),Y=yearOf(now),to=iso(now-6*DAY),want=[];
+async function climateLoop(){const nap=ms=>new Promise(r=>setTimeout(r,ms));settle();await recordReady;for(;;){const now=Date.now(),Y=yearOf(now),to=iso(now-6*DAY),want=[];
     for(let y=BASE[1];y>=BASE[0];y--)if(!CLIM[y])want.push([y,y+'-12-31']);
     for(let y=Y;y>BASE[1];y--){const end=to<y+'-12-31'?to:y+'-12-31';if(end>y+'-01-09'&&(!CLIM[y]||CLIM[y].end<end))want.push([y,end])}
     let ok=true;for(const[y,e]of want){try{await pullYear(y,e)}catch(x){ok=false;break}await nap(3000)}
@@ -375,12 +392,12 @@ function turnSeed(y,m){const k=y+'-'+String(m).padStart(2,'0');if(KNOWN[k])retur
   if(turnTime(y,m)<=Date.now()){unsure=true;return(hash(y,m,4711)*4294967296)|0}
   return(hash(LUCK,y,m)*4294967296)|0}
 const luck=(y,m,k)=>hash(turnSeed(y,m),k,91);
-let missedAt=0;
-async function fateLoop(){for(;;){const now=Date.now(),want=[];for(let y=2027;y<=yearOf(now);y++)for(const m of TURNS)if(turnTime(y,m)+15e3<now&&!KNOWN[y+'-'+String(m).padStart(2,'0')])want.push([y+'-'+String(m).padStart(2,'0'),roundOf(turnTime(y,m))]);
+let poke=()=>{}; // a new date in the address wakes the loop
+async function fateLoop(){let readAt=0,readFor='';for(;;){let got=0;const now=Date.now(),want=[],q=iso(nowT());if(now-readAt>6*36e5||q!==readFor&&fixed!==null){readAt=now;readFor=q;try{got=await readRecord()}catch(e){}recordRead()}for(let y=2027;y<=yearOf(now);y++)for(const m of TURNS)if(turnTime(y,m)+15e3<now&&!KNOWN[y+'-'+String(m).padStart(2,'0')])want.push([y+'-'+String(m).padStart(2,'0'),roundOf(turnTime(y,m))]);
     const n1=dayNo(Math.min(nowT(),now));for(let n=n1;n>n1-7&&n*DAY>=PLANTED-DAY;n--)if(n*DAY+6e3<now&&!KNOWN[dayKey(n)])want.push([dayKey(n),dayRound(n)]);
-    let got=0,fail=0;for(const[k,r]of want){let ok=false;for(const b of RELAYS){try{const j=await getJSON(`${b}/${CHAIN}/public/${r}`);if(+j.round===r&&/^[0-9a-f]{64}$/.test(j.randomness)){KNOWN[k]=j.randomness;ok=true;got++;break}}catch(e){}}if(!ok&&++fail>2)break;await new Promise(z=>setTimeout(z,120))}
-    if(got){const old=Object.keys(KNOWN).filter(k=>k[0]==='d').sort();old.slice(0,Math.max(0,old.length-60)).forEach(k=>delete KNOWN[k]);store.set('oak-fate-1',KNOWN);fateVer++;fateMemo.clear();fresh()}
-    await new Promise(z=>setTimeout(z,fail?10*6e4:Math.min(36e5,DAY-Date.now()%DAY+15e3)))}}
+    let fail=0;for(const[k,r]of want){let ok=false;for(const b of RELAYS){try{const j=await getJSON(`${b}/${CHAIN}/public/${r}`);if(+j.round===r&&/^[0-9a-f]{64}$/.test(j.randomness)){KNOWN[k]=j.randomness;ok=true;got++;break}}catch(e){}}if(!ok&&++fail>2)break;await new Promise(z=>setTimeout(z,120))}
+    if(got){const old=Object.keys(KNOWN).filter(k=>k[0]==='d').sort();old.slice(0,Math.max(0,old.length-90)).forEach(k=>delete KNOWN[k]);store.set('oak-fate-1',KNOWN);fateVer++;fateMemo.clear();fresh()}
+    await new Promise(z=>{poke=z;setTimeout(z,fail?10*6e4:Math.min(36e5,DAY-Date.now()%DAY+15e3))})}}
 
 // How fast each year went, when the shoot came up, and so how old the tree is in growing seasons
 const fateMemo=new Map();
@@ -1178,7 +1195,7 @@ let fixed=null; // a date in the address, such as #2090-06-20 or #2090-06-20-183
 function readHash(){const m=/^#(\d{4})(?:-(\d\d)-(\d\d))?(?:-(\d\d)(\d\d))?$/.exec(location.hash);if(!m){fixed=null;return}const t=Date.UTC(+m[1],m[2]?m[2]-1:5,m[3]?+m[3]:21,m[4]?+m[4]:16,m[5]?+m[5]:0);fixed=t>=PLANTED-DAY&&+m[1]<2900?t:null;self.__ws=fixed>Date.now()?LUCK%99991:undefined}
 readHash();const nowT=()=>fixed??Date.now();
 const say=m=>m<1?`${Math.round(m*100)} cm tall`:`${m<10?m.toFixed(1):Math.round(m)} m tall`;
-function caption(){const t=Sc.t,n=dayIx(t)+1,y=(t-PLANTED)/YEAR;cap.textContent=`${t>Date.now()+DAY?'One possible ':''}${DF.format(t)}, ${TF.format(t)}. ${y<2?'Day '+n:'Year '+(Math.floor(y)+1)}, ${Sc.H>0.004?say(Sc.H):'still below ground'}.${t>=Date.UTC(ERA0,10,2)?` The field is ${USES[Sc.field.use]}.`:''}${(()=>{const g=fixed===null&&lately(t);return g?` ${g.say}${dayNo(g.a)<dayNo(t)?' yesterday':''} at ${TF.format(g.a)}.`:''})()}${realWx(t)?' Weather: Open-Meteo.':''}${oakM&&oakM.unsure?' Offline, so its recent growth is a guess.':''}`}
+function caption(){const t=Sc.t,n=dayIx(t)+1,y=(t-PLANTED)/YEAR;cap.textContent=`${t>Date.now()+DAY?'One possible ':''}${DF.format(t)}, ${TF.format(t)}. ${y<2?'Day '+n:'Year '+(Math.floor(y)+1)}, ${Sc.H>0.004?say(Sc.H):'still below ground'}.${t>=Date.UTC(ERA0,10,2)?` The field is ${USES[Sc.field.use]}.`:''}${(()=>{const g=fixed===null&&lately(t);return g?` ${g.say}${dayNo(g.a)<dayNo(t)?' yesterday':''} at ${TF.format(g.a)}.`:''})()}${realWx(t)?' Weather: Open-Meteo.':''}${fixed===null?behind():''}${oakM&&oakM.unsure?' Offline, so its recent growth is a guess.':''}`}
 let full=null,quick=null,slot=0,n=0,fade=1,last=0,moving=0,vk=0,vel=0,dirty=true,stale=false,ms=30,scale=1,doneAt=0;
 const quickK=()=>ms>60?.5:ms>34?.7:1;
 function sizes(){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1,k=Math.min(d,Math.sqrt(8.3e6/(w*h)))*scale,W=Math.max(2,Math.round(w*k)),H=Math.max(2,Math.round(h*k));if(cv.width!==W||cv.height!==H||!full){cv.width=W;cv.height=H;if(full)full.free();if(quick)quick.free();full=rig(W,H);quick=null;n=0;fade=1;vk++;if(Sc)caption()}}
@@ -1216,13 +1233,13 @@ cv.addEventListener('pointerdown',e=>{held=true;px=e.clientX;py=e.clientY;pt=e.t
 cv.addEventListener('pointermove',e=>{if(!held)return;const dx=e.clientX-px,dy=e.clientY-py,k=-dx*.22,j=-dy*.16;if(!dx&&!dy)return;yaw+=k;pit=clamp(pit+j,UP,DOWN);const q=Math.max(8,e.timeStamp-pt)/1000;vel=lerp(vel,clamp(k/q,-140,140),.5);vel2=lerp(vel2,clamp(j/q,-90,90),.5);px=e.clientX;py=e.clientY;pt=e.timeStamp;moving=performance.now();vk++});
 const up=e=>{if(held&&e.timeStamp-pt>90)vel=vel2=0;held=false};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];const v={ArrowUp:-1,ArrowDown:1}[e.key];if(d||v){e.preventDefault();if(d)vel=clamp(vel+d*28,-90,90);if(v)vel2=clamp(vel2+v*22,-60,60);moving=performance.now()}});
-addEventListener('hashchange',()=>{readHash();yaw=null;pit=null;stale=true});
+addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='a1434a1d9ff7';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='ec014508b1e0';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
-self.oak3={BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+self.oak3={REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
-if(!self.__still){fresh=()=>{if(fixed===null)due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
+if(!self.__still){fresh=()=>{if(fixed===null||fixed<=Date.now())due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
 })()}catch(e){document.getElementById('cap').textContent='The picture could not be drawn here. '+e.message;console.error(e)}</script></body></html>

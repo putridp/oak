@@ -1,0 +1,42 @@
+name: Keep the record
+# Once a day, just after noon UTC, save the oak's random number and yesterday's weather into the record folder.
+# If this ever stops: open the Actions tab, choose "Keep the record", press "Enable workflow", then "Run workflow".
+# It collects every day it missed.
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/keep-the-record.yml', 'record/keep.mjs']
+permissions:
+  contents: write   # to save the record in this repository
+  pages: write      # to ask GitHub to put the new record on the site
+concurrency: keep-the-record
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Get the oak
+        run: |
+          gh auth setup-git
+          git clone --depth 1 --branch main "https://github.com/$REPO" oak
+      - name: Collect
+        id: collect
+        continue-on-error: true
+        run: node oak/record/keep.mjs
+      - name: Save
+        working-directory: oak
+        run: |
+          git add record
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git -c user.name="The oak" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Record to $(date -u +%F)"
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+          gh api -X POST "repos/$REPO/pages/builds"
+      - name: Report trouble
+        if: steps.collect.outcome == 'failure'
+        run: exit 1
