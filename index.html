@@ -802,6 +802,17 @@ void main(){float dp=vP.y-ground(vP.xz);if(dp<=0.)discard;vec3 X=normalize(uEye-
   if(uIce>.02){vec3 ic=(uBounce*.32+uSunE*max(uSunDir.y,0.)*sv/3.1416)*mix(vec3(.20,.24,.26),vec3(.62,.67,.70),ck);ic=mix(ic,(uBounce*.32+uSunE*max(uSunDir.y,0.)*sv/3.1416)*vec3(.87,.9,.94),uSnow*smoothstep(.25,.6,vn(q*2.)+uSnow*.4));vec3 ir=mix(ic,sky,F*.8+.04);c=mix(c,ir,uIce);a=mix(a,.93,uIce);}
   a*=smoothstep(0.,.006,dp);o=vec4(air(c,vP),a);}`;
 
+const DEVELOP=`vec3 tone(vec3 c){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=a*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);return clamp(b*c,0.,1.);}
+uniform float uNight,uAsp,uExpo;vec3 develop(vec3 c,vec2 vUv){c*=uExpo;vec2 q=(vUv-.5)*vec2(min(uAsp,1.6),1.);c*=1.-.42*dot(q,q);
+  float l=dot(c,vec3(.2126,.7152,.0722));c*=mix(1.,.98*pow(l/.10+.03,-.44),uNight);l=dot(c,vec3(.2126,.7152,.0722));vec3 rod=l*vec3(.62,.86,1.35);c=mix(c,rod,uNight*.72*smoothstep(1.6,.1,l));c=tone(c*1.55);c=pow(c,vec3(1./2.2));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.06);return c;}`;
+
+const BEHIND=`uniform sampler2D uDep;uniform vec2 uSize;uniform float uA;void hide(){if(gl_FragCoord.z>texture(uDep,gl_FragCoord.xy/uSize).r+.00002)discard;}
+`;
+const FS_BLOW=FS_THING.replace('void main(){',()=>DEVELOP+BEHIND+'void main(){hide();').replace('o=vec4(air(r,vP),1);','vec3 z=develop(air(r,vP),gl_FragCoord.xy/uSize);o=vec4(z*uA,uA);');
+const FS_BLOT=COMMON+BEHIND+`in vec3 vP,vN,vK,vO;in vec2 vU,vR;in float vH;out vec4 o;void main(){hide();float r=length(vO.xz);o=vec4(0,0,0,uA*smoothstep(1.,.25,r));}`;
+const FS_COPY=`#version 300 es
+precision highp float;in vec2 vUv;uniform sampler2D uA;out vec4 o;void main(){o=texture(uA,vUv);}`;
+
 // ---------- What is here, and when ----------
 // Seasons decide what can grow, the weather decides what is open, and one public random number a day, drawn at midnight UTC,
 // decides who comes by. Nobody can know tomorrow's. Things that have happened stay happened.
@@ -849,7 +860,7 @@ function pop(k,n,m,r0,r1,spread){const key=[k,n,r1].join();if(popMemo[key])retur
 const landJS=(x,z)=>{const r=Math.hypot(x,z);if(r<3)return 0;const S=Math.sin,s=.75*S(.0213*x+.0131*z+1.1+.9*S(.0071*z-.0113*x))+.5*S(-.0171*x+.0397*z+2.3+.7*S(.0191*x+.4))+.28*S(.0617*x-.0283*z+.7+.8*S(.023*z))+.12*S(.131*x+.097*z+.9*S(.047*x-.031*z));let h=s*.85*ss(3,70,r);const hx=x-HOL.x,hz=z-HOL.z,hl=hx*hx+hz*hz;if(hl<30){const ha=Math.atan2(hz,hx);h-=HOL.deep*Math.exp(-hl/(3.4*(1+.28*S(ha*2+.7)+.12*S(ha*5+2))))}const q=.93*x+.37*z;return h+.10*S(q*.74+1.3*S(.021*(.93*z-.37*x)))*ss(4,14,r)*ss(-.35,.3,S(.019*x-.027*z+.6))*(1-ss(120,190,r))};
 let STICKTOP=[.18,.36,.057];
 function lifeNow(t,Sc){
-  const L=Sc.L,d=Sc.s.d,w=L.w,sun=L.k.sun.alt,cold=Sc.snow,use=Sc.field.use,yr=yearSeed(t),n=dayNo(t),out={},E=Sc.eco,wat=Sc.water,near=Sc.dist()<16;
+  const L=Sc.L,d=Sc.s.d,w=L.w,sun=L.k.sun.alt,cold=Sc.snow,use=Sc.field.use,yr=yearSeed(t),n=dayNo(t),out={},loose=[],E=Sc.eco,wat=Sc.water,near=Sc.dist()<16;
   const put=(k,q,s,o={})=>{if(s<=.03)return;const y=o.y||0,Q=o.q||lay(q.a,(q.v-.5)*(o.t??.3),(q.w-.5)*(o.t??.3));(out[k]=out[k]||{k,d:[],...o}).d.push(q.x,y,q.z,s,Q[0],Q[1],Q[2],Q[3],q.u,q.v)};
   const tall=(use===1&&doy(t)>185&&doy(t)<300?0:use===0?.4:1),shade=Sc.H>6?ss(1.2,.7,1)*1:1;const bare=cold>.5?0:1,open=sun>5&&w.wet<.12&&w.temp>4;
   const grow=(k,n0,m,r0,r1,sp,S,o={})=>{const s0=inS(d,...S)*(o.tall?tall:1);if(s0<=.01||cold>.4)return;const y=.45+1.1*hash(yr,k.length*7+k.charCodeAt(1),5);for(const q of pop(k,n0,m,r0,r1,sp)){if(hash(yr,q.id,k.charCodeAt(0))>Math.min(1,(o.p??.75)*y))continue;const own=ss(q.u*.7,q.u*.7+.3,s0);put(o.as||k,q,own*(.75+.5*q.v),{sway:o.sway??1,vary:.35,mot:o.mot||60,...o})}};
@@ -874,7 +885,7 @@ function lifeNow(t,Sc){
     // fungi like a wet autumn
     const fw=yearSeed(t),fu=inS(d,255,275,318,336);if(!cold){for(const[k,c,h]of[['waxcap',4,.45],['mushroom',4,.5],['inkcap',2,.35]])if(hash(fw,k.length,k.charCodeAt(0))<h)for(const q of pop(k,c,2,.7,5.5,.4))if(hash(fw,q.id,k.length)<.75)put(k,q,fu*(.7+.6*q.v),{vary:.3,mot:80,t:.2})}
     // leaves come in on the wind and move on again
-    const lv=ss(285,320,d)+(1-ss(20,95,d))*.8,own=Sc.s.a>3?Math.min(420,Sc.s.a*26):0,wk=Math.floor(t/DAY/(w.wind>.6?1:5));if(cold<.5){for(const[k,m]of[['oakleaf',7+own|0],['smallleaf',17]])for(const q of pop(k,m,1,.15,k==='oakleaf'&&own?Math.max(6,(oakM.R||1)*1.2):6.5,0))if(q.v<lv){const a=hash(wk,q.id,1)*TAU*(own?.1:1)+q.a,r=Math.hypot(q.x,q.z);put(k,{...q,x:Math.cos(a)*r,z:Math.sin(a)*r},.75+.5*q.w,{vary:.9,mot:110,t:.75,y:.006+.012*q.u})}}
+    const lv=ss(285,320,d)+(1-ss(20,95,d))*.8,own=Sc.s.a>3?Math.min(420,Sc.s.a*26):0,wk=Math.floor(t/DAY/(w.wind>.6?1:5));if(cold<.5){for(const[k,m]of[['oakleaf',7+own|0],['smallleaf',17]])for(const q of pop(k,m,1,.15,k==='oakleaf'&&own?Math.max(6,(oakM.R||1)*1.2):6.5,0))if(q.v<lv){const a=hash(wk,q.id,1)*TAU*(own?.1:1)+q.a,r=Math.hypot(q.x,q.z),key=k+q.id;if(Blow.held&&Blow.held.key===key&&Blow.held.wk===wk)continue;const mv=Blow.moved[key],at=mv&&mv.wk===wk?{x:mv.p[0],z:mv.p[2]}:{x:Math.cos(a)*r,z:Math.sin(a)*r};put(k,{...q,...at},.75+.5*q.w,{vary:.9,mot:110,t:.75,y:mv&&mv.wk===wk?mv.p[1]:.006+.012*q.u,q:mv&&mv.wk===wk?mv.q:undefined});loose.push({key,wk,k,d:out[k].d.slice(-10)})}}
     for(let j=0;j<5;j++){const s=daySeed(n-j);if(n-j<dayNo(PLANTED)+1)break;if(hash(s,41)<.035&&!cold){const a=hash(s,42)*TAU,r=.45+hash(s,43)*1.2;put('feather',{x:Math.cos(a)*r,z:Math.sin(a)*r,a:hash(s,44)*6.28,u:.5,v:.5,w:.5},1,{vary:.1,mot:60,y:.022,t:0})}}
     const ws=winterSeed(t),hills=moles(ws),dw=d<200?d+366:d;if(d+(d<200?366:0)>315)for(const q of hills){const age=dw-q.day;if(age<0)continue;put('molehill',{...q,u:.5,w:.5},ss(0,1.5,age)*(1-ss(60,130,age))*q.s,{vary:.4,mot:120,t:0,y:-.012})}
     // poppies wait in the soil for years, and come up where the moles have turned it over
@@ -921,7 +932,7 @@ function lifeNow(t,Sc){
   if(wat.fill>.2&&wat.ice<.2&&w.temp>6&&d>55&&d<285&&(w.wet>.1||sun<6||wat.pond)&&hash(daySeed(n),Math.floor(t/18e5),99)<.35){const a=hash(daySeed(n),Math.floor(t/18e5),100)*TAU;fur.push({m:beast('frog'),T:[HOL.x+Math.cos(a)*1.25,0,HOL.z+Math.sin(a)*1.25,1.1],a:a*3,lift:.004,len:0,n:1,hair:200,tick:0,quietly:1})}
   const list=Object.values(out).map(q=>({...q,m:thing(q.k),d:new Float32Array(q.d)}));air.forEach(q=>{q.d=new Float32Array(q.d);q.air=1;q.vary=.1;q.mot=8;list.push(q)});list.forEach(q=>fillInst(q.m,q.d));
   const dew=cold?0:Math.max(clamp(w.wet*1.5)*.6,sun<14&&w.wind<.45&&w.cloud<.75&&w.temp>.5?.42*(1-ss(6,14,sun)):0);
-  return{list,fur,prints:pr.slice(0,160),dew,busy:fur.some(q=>!q.quietly)||air.length>0}}
+  return{list,fur,loose,held:Blow.held,prints:pr.slice(0,160),dew,busy:fur.some(q=>!q.quietly)||air.length>0}}
 // A line of molehills in some winters: where, and on which day each appeared
 function moles(ws){if(hash(ws,51)<=.4)return[];const a0=hash(ws,52)*TAU,r0=3.2+hash(ws,53)*5,dir=a0+1.2+hash(ws,54),m=2+Math.floor(hash(ws,55)*5);return Array.from({length:m},(_,j)=>({j,day:325+hash(ws,56)*90+j*(1+hash(ws,57)*3),x:Math.cos(a0)*r0+Math.cos(dir)*j*1.15+hash(ws,j,58)*.5,z:Math.sin(a0)*r0+Math.sin(dir)*j*1.15+hash(ws,j,59)*.5,a:j*2.1,v:hash(ws,j,60),s:.8+.5*hash(ws,j,61)}))}
 
@@ -1153,6 +1164,55 @@ function oakCompany(t,put,sit){const e=Sc.eco,a=Sc.s.a,d=Sc.s.d,o=oakSpots();if(
   if(e.hollow&&o.tr.length){const az=hash(e.hollow,87)*TAU,q=o.at(Sc.H*.17,az);on('hollow',q.p,clamp(.6+(e.y-e.hollow)/30,.6,1.25),az)}
   const cat=e.cat*inS(d,122,134,146,156);if(a>6&&cat>.12&&!Sc.snow)for(let i=0;i<Math.min(26,Math.round(cat*(a<20?8:26)));i++){const q=o.twig[i];if(q)on('caterpillar',V.add(q.p,[0,-.36,0]),1,q.h*50,{sway:0})}}
 
+// ---------- Leaves on the wind ----------
+// The picture is a long exposure, so a leaf that moves is drawn on its own in front of the finished picture, tested
+// against the depth of the scene. A leaf about to be taken is left out of the next exposure and drawn here from then on.
+// When it has landed, the exposure after that includes it where it lies. What the wind does with each leaf is for this
+// window alone, and is not part of the record.
+const Blow={held:null,was:null,moved:{},fly:[],next:0,still:matchMedia('(prefers-reduced-motion: reduce)').matches,layer:null,m:{}};
+const blowMesh=k=>Blow.m[k]||(Blow.m[k]=(()=>{const g=THINGS[k]();return mesh([[0,g.pos,3],[1,g.nor,3],[2,g.mat,2],[6,g.col,3]],g.idx,LI)})());
+THINGS.seedhair=()=>{const m=new MB(),r=rng(91);m.tube([[0,-.0125,0],[0,-.0090,0]],t=>.0006*Math.sin(Math.PI*clamp(t*.9+.1)),5,[.30,.22,.12]);m.tube([[0,-.0090,0],[0,0,0]],.00011,3,[.75,.75,.7],.2,.6);for(let k=0;k<26;k++){const a=k*2.4,e=.22+.5*r();m.tube([[0,0,0],[Math.cos(a)*Math.cos(e)*.0075,Math.sin(e)*.0075,Math.sin(a)*Math.cos(e)*.0075]],.00013,3,[.85,.85,.82],.2,.9)}return m.done()};
+THINGS.blot=()=>{const m=new MB();m.grid(16,3,(u,v)=>[[Math.cos(u*TAU)*v,0,Math.sin(u*TAU)*v],[0,0,0],0,0]);return m.done()};
+const windK=()=>ss(.16,.75,Sc.L.w.wind)*(1-.8*Sc.L.w.wet)*(Sc.snow>.3?0:1);
+const leafTime=()=>{const d=Sc.s.d;return ss(285,315,d)+(1-ss(40,100,d))};
+const seedTime=()=>{const d=Sc.s.d,w=Sc.L.w;return w.wet<.05&&Sc.L.k.sun.alt>8&&w.wind<.7?Math.max(inS(d,122,132,150,166),inS(d,195,210,238,258)):0};
+// gusts: how hard it is blowing near the ground, in metres a second
+const gustAt=(b,s)=>{const x=s/b.len;return x<0||x>1?0:Math.pow(Math.sin(Math.PI*Math.pow(x,.6)),.8)*(.75+.5*noise(s*1.7,b.id))};
+function newFlight(o){return{id:Math.random()*1e4|0,t:0,v:[0,0,0],w:[0,0,0],a:1,on:true,...o}}
+function setOff(b,strong){const s=Math.hypot(...Sc.wind)||1,a=Math.atan2(Sc.wind[1],Sc.wind[0])+(Math.random()-.5)*.7;b.dir=[Math.cos(a),Math.sin(a)];b.speed=(1.1+5.5*Sc.L.w.wind)*(strong?1.25:.9);b.len=strong?5+Math.random()*4:1.6+Math.random()*3.2;b.t=0;b.on=true;b.state='fly'}
+function stepLeaf(b,dt){b.t+=dt;const g=b.seed?.55+.45*noise(b.t*.8,b.id):gustAt(b,b.t),W=[b.dir[0]*b.speed*g,b.dir[1]*b.speed*g],low=b.p[1]<.03,k=b.seed?1.6:low?2.0:2.8;
+  const turb=q=>(noise(b.t*2.3+q*9,b.id+q)-.5)*2;b.v[0]+=(W[0]*(low&&!b.seed?.55:1)+turb(1)*g*1.4-b.v[0])*k*dt;b.v[2]+=(W[1]*(low&&!b.seed?.55:1)+turb(2)*g*1.4-b.v[2])*k*dt;
+  const want=b.seed?.10+turb(3)*.35+(.9-b.p[1])*.12:g*(1.15+turb(3)*2.0)-.95-.75*Math.max(0,b.p[1]-.35);b.v[1]+=(want-b.v[1])*(b.seed?1.2:3.4)*dt;for(let i=0;i<3;i++)b.p[i]+=b.v[i]*dt;
+  const rest=b.lie||.008;if(b.p[1]<rest){b.p[1]=rest;if(b.v[1]<0)b.v[1]*=-.12;const f=Math.exp(-dt*(g<.25?7:1.2));b.v[0]*=f;b.v[2]*=f}
+  const sp=Math.hypot(b.v[0],b.v[2]),up=b.p[1]>rest+.004;const roll=b.seed?0:sp*(up?3.1:7.5);b.w=[lerp(b.w[0],b.v[2]/(sp||1)*roll+turb(4)*g*(up?5:1),dt*6),lerp(b.w[1],turb(5)*g*4,dt*6),lerp(b.w[2],-b.v[0]/(sp||1)*roll+turb(6)*g*(up?5:1),dt*6)];
+  const wl=Math.hypot(...b.w);if(wl>1e-3)b.q=qMul(qAx(b.w[0]/wl,b.w[1]/wl,b.w[2]/wl,wl*dt),b.q);
+  if(!b.seed&&g<.35&&!up){ // lie down, whichever side is up
+    const q=b.q,uy=1-2*(q[0]*q[0]+q[2]*q[2]),yaw=Math.atan2(2*(q[0]*q[2]+q[1]*q[3]),1-2*(q[0]*q[0]+q[1]*q[1]));let f=lay(yaw,b.tilt||.08,0);if(uy<0)f=qMul(f,[0,0,1,0]);const s=q[0]*f[0]+q[1]*f[1]+q[2]*f[2]+q[3]*f[3]<0?-1:1,u=1-Math.exp(-dt*7);b.q=q.map((c,i)=>lerp(c,f[i]*s,u));b.w=b.w.map(c=>c*Math.exp(-dt*9))}
+  const l=Math.hypot(...b.q);b.q=b.q.map(c=>c/l)}
+const inView=(p,C,m)=>{const d=V.sub(p,C.e),z=V.dot(d,C.f),ty=Math.tan(Sc.fov/2*rad);return z>.35&&Math.abs(V.dot(d,C.x))<z*ty*cv.width/cv.height*m&&Math.abs(V.dot(d,C.y))<z*ty*m};
+// Called as each new exposure is set up: decide whether the wind will want one of the leaves lying about
+function blowPlan(){if(Blow.still||fixed!==null){Blow.held=null;return}
+  const h=Blow.held;if(h&&h.state!=='lying'&&h.state!=='gone')return;if(h&&h.state==='lying')Blow.moved[h.key]={wk:h.wk,p:[...h.p],q:[...h.q]};Blow.was=h;Blow.held=null;
+  const k=windK();if(k<=0||Math.random()>.35+.65*k||!Sc||!Sc.life)return;const C=camera(),L=(Sc.life.loose||[]).filter(q=>{const p=[q.d[0],landJS(q.d[0],q.d[2]),q.d[2]],l=V.len(V.sub(p,C.e));return l>.9&&l<5.5&&inView(p,C,.9)});if(!L.length)return;const q=L[Math.floor(Math.random()*L.length)];
+  Blow.held=newFlight({key:q.key,wk:q.wk,k:q.k,p:[q.d[0],q.d[1],q.d[2]],q:q.d.slice(4,8),s:q.d[3],u:q.d[8],v2:q.d[9],lie:q.d[1],state:'waiting',wait:2+Math.random()*lerp(70,12,k)})}
+// How much of the held leaf to draw: it fades in as the exposure without it does
+const heldA=()=>{const S=Sc.life&&Sc.life.held;return b=>b===S?(fade<1?fade:1):(fade<1?1-fade:0)};
+function blowStep(dt,settledView){if(Blow.still||!Sc||!Sc.life)return false;let busy=false;const h=Blow.held;
+  if(h&&Sc.life.held===h){if(h.state==='waiting'&&fade>=1&&settledView&&(h.wait-=dt)<0)setOff(h,false);if(h.state==='fly'){for(let i=0;i<2;i++)stepLeaf(h,dt/2);busy=true;if(Math.hypot(h.p[0],h.p[2])>16)h.state='gone';else if(h.t>h.len+.7&&Math.hypot(...h.v)<.03&&h.p[1]<=h.lie+.002){h.state='lying'}}}
+  // others come through on a stronger gust
+  Blow.next-=dt;const k=windK(),lt=leafTime()*k,st=seedTime();if(Blow.next<0&&settledView){Blow.next=lt>0?-Math.log(1-Math.random()*.98)*lerp(400,13,k)+3:-Math.log(1-Math.random()*.98)*140+10;const C=camera(),leafy=lt>0;if((leafy||st>Math.random())&&pit<40&&pit>-35){const m=leafy?1+Math.floor(Math.random()*Math.random()*(2+6*k)):1+Math.floor(Math.random()*4);for(let i=0;i<m&&Blow.fly.length<14;i++){const l=1.2+Math.random()*4.5,sd=(Math.random()-.5)*l*.7,T=[C.e[0]+C.f[0]*l+C.x[0]*sd,0,C.e[2]+C.f[2]*l+C.x[2]*sd],b=newFlight({k:leafy?(Math.random()<.35?'oakleaf':'smallleaf'):'seedhair',seed:!leafy,s:leafy?.75+.45*Math.random():1.25,u:Math.random(),v2:Math.random(),q:leafy?lay(Math.random()*6.28,Math.random()*3,Math.random()*3):lay(0,(Math.random()-.5)*.4,(Math.random()-.5)*.4),p:[0,0,0],lie:.010,pass:1});setOff(b,true);if(b.seed){b.speed=.35+1.5*Sc.L.w.wind;b.len=22}const back=b.seed?3.2:l*.75+2.2;b.p=[T[0]-b.dir[0]*back,(b.seed?.35+Math.random()*1.0:.06+Math.random()*.9),T[2]-b.dir[1]*back];b.v=[b.dir[0]*b.speed*.7,0,b.dir[1]*b.speed*.7];b.t=-i*(.25+Math.random()*.5);b.late=true;b.life=b.seed?15:8.5;Blow.fly.push(b)}}}
+  for(const b of Blow.fly){if(b.t<0){b.t+=dt;continue}if(b.late){b.late=false;b.t=b.seed?0:b.len*.16}for(let i=0;i<2;i++)stepLeaf(b,dt/2);b.a=Math.min(ss(b.life,b.life-1.3,b.t),ss(0,.4,b.t-(b.seed?0:b.len*.16)))}
+  if(Blow.fly.length){busy=true;Blow.fly=Blow.fly.filter(b=>b.t<b.life)}return busy}
+function blowLayer(){const w=cv.width,h=cv.height;let y=Blow.layer;if(y&&y.w===w&&y.h===h)return y;if(y){gl.deleteFramebuffer(y.ms);gl.deleteFramebuffer(y.b);gl.deleteRenderbuffer(y.c);gl.deleteRenderbuffer(y.d);gl.deleteTexture(y.t)}y={w,h};const N=Math.min(4,gl.getParameter(gl.MAX_SAMPLES));y.ms=gl.createFramebuffer();y.c=gl.createRenderbuffer();y.d=gl.createRenderbuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,y.ms);gl.bindRenderbuffer(gl.RENDERBUFFER,y.c);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,N,gl.RGBA8,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,y.c);gl.bindRenderbuffer(gl.RENDERBUFFER,y.d);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,N,gl.DEPTH_COMPONENT24,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,y.d);
+  y.b=gl.createFramebuffer();y.t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,y.t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,y.b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,y.t,0);return Blow.layer=y}
+// Drawn after every picture that goes to the screen
+function drawBlow(R){if(!Sc||!Sc.life||!R.flat)return;const A=heldA(),L=[];for(const b of[Blow.held,Blow.was])if(b&&b.state!=='gone'){const a=A(b);if(a>.01)L.push([b,a])}for(const b of Blow.fly)if(b.t>=0&&b.a>.01)L.push([b,b.a]);if(!L.length)return;
+  const y=blowLayer(),W=Sc.L;gl.bindFramebuffer(gl.FRAMEBUFFER,y.ms);gl.viewport(0,0,y.w,y.h);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  tex(0,skyT);tex(1,noiseTex,gl.TEXTURE_3D);tex(2,sunSh.t,gl.TEXTURE_2D_ARRAY);tex(3,skySh.t,gl.TEXTURE_2D_ARRAY);tex(5,R.raw.d);const C=camera(),B={...R.uni,uVP:R.flat,uEye:C.e,uLens:[0,0,0,0],uWind:[0,0],uSit:[0,0,0],uDep:5,uSize:[y.w,y.h]};
+  gl.enable(gl.DEPTH_TEST);gl.depthMask(false);use(P_.blot);set(B);const M=blowMesh('blot'),up=W.dir[1],sun=clamp(Math.max(...W.E)*up/(Math.max(...W.tot)+1e-9));for(const[b,a]of L){const h=b.p[1],o=up>.12&&sun>.15?Math.min(3,h/up):0,r=(b.seed?.010:b.k==='oakleaf'?.045:.024)*b.s*(1+h*2.2);fillInst(M,new Float32Array([b.p[0]-W.dir[0]*o,.006,b.p[2]-W.dir[2]*o,r,0,0,0,1,0,0]));set({uA:a*(b.seed?.12:.42)*Math.exp(-h*2.6)});draw(M)}
+  gl.depthMask(true);use(P_.blow);set({...B,uVary:.9,uMot:110,uSol:0,uSnow:0,uFrost:0,uNight:W.night,uAsp:y.w/y.h,uExpo:expo()});for(const[b,a]of L){const m=blowMesh(b.k);fillInst(m,new Float32Array([...b.p,b.s,...b.q,b.u,b.v2]));set({uA:a});draw(m)}
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,y.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,y.b);gl.blitFramebuffer(0,0,y.w,y.h,0,0,y.w,y.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);use(P_.copy);tex(0,y.t);set({uA:0});gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND);tex(5,null)}
+
 // ---------- Atmosphere: single scattering through a real one, for sun or moon ----------
 const RG=6360,RT=6460,BR=[.005802,.013558,.0331],BM=.003996,BO=[.00065,.001881,.000085];
 const hitS=(r,mu,R)=>{const d=r*r*(mu*mu-1)+R*R;return d<0?-1:-r*mu+Math.sqrt(d)};
@@ -1212,7 +1272,7 @@ function draw(m){if(m.ib&&!m.c)return;gl.bindVertexArray(m.a);if(m.ib)m.i?gl.dra
 const LI=Object.assign([[3,4],[4,4],[5,2]],{stride:40}),GI=Object.assign([[3,4]],{stride:16});
 const tex=(unit,t,target=gl.TEXTURE_2D)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,t)};
 
-const P_={wood:prog(VS_WOOD,FS_WOOD),leaf:prog(VS_LEAF,FS_LEAF),grass:prog(VS_GRASS,FS_GRASS),ground:prog(VS_GROUND,FS_GROUND),sky:prog(VS_FULL,FS_SKY),star:prog(VS_STAR,FS_STAR),acc:prog(VS_FULL,FS_ACC),down:prog(VS_FULL,FS_DOWN),post:prog(VS_FULL,FS_POST),taa:prog(VS_FULL,FS_TAA),dWood:prog(VS_WOOD,FS_DEPTH),dLeaf:prog(VS_LEAF,FS_DEPTH),dGrass:prog(VS_GRASS,FS_DEPTH),thing:prog(VS_THING,FS_THING),dThing:prog(VS_THING,FS_DEPTH),fur:prog(VS_FUR,FS_FUR),dFur:prog(VS_FUR,FS_DEPTH),dew:prog(VS_DEW,FS_DEW),fall:prog(VS_FALL,FS_FALL),water:prog(VS_WATER,FS_WATER)};
+const P_={wood:prog(VS_WOOD,FS_WOOD),leaf:prog(VS_LEAF,FS_LEAF),grass:prog(VS_GRASS,FS_GRASS),ground:prog(VS_GROUND,FS_GROUND),sky:prog(VS_FULL,FS_SKY),star:prog(VS_STAR,FS_STAR),acc:prog(VS_FULL,FS_ACC),down:prog(VS_FULL,FS_DOWN),post:prog(VS_FULL,FS_POST),taa:prog(VS_FULL,FS_TAA),dWood:prog(VS_WOOD,FS_DEPTH),dLeaf:prog(VS_LEAF,FS_DEPTH),dGrass:prog(VS_GRASS,FS_DEPTH),thing:prog(VS_THING,FS_THING),dThing:prog(VS_THING,FS_DEPTH),fur:prog(VS_FUR,FS_FUR),dFur:prog(VS_FUR,FS_DEPTH),dew:prog(VS_DEW,FS_DEW),fall:prog(VS_FALL,FS_FALL),water:prog(VS_WATER,FS_WATER),blow:prog(VS_THING,FS_BLOW),blot:prog(VS_THING,FS_BLOT),copy:prog(VS_FULL,FS_COPY)};
 
 // 3D noise for the clouds
 const noiseTex=(()=>{const n=48,d=new Uint8Array(n*n*n*4),r=rng(909);const wor=c=>{const p=[];for(let i=0;i<c*c*c;i++)p.push([r(),r(),r()]);return(x,y,z)=>{const X=Math.floor(x*c),Y=Math.floor(y*c),Z=Math.floor(z*c);let m=9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){const i=(X+a+c)%c,j=(Y+b+c)%c,k=(Z+e+c)%c,q=p[i*c*c+j*c+k],u=X+a+q[0]-x*c,v=Y+b+q[1]-y*c,w=Z+e+q[2]-z*c,s=u*u+v*v+w*w;if(s<m)m=s}return 1-Math.min(1,Math.sqrt(m))}};
@@ -1303,7 +1363,7 @@ function sample(R,n,vkey,turning){
       const o=[];const ord=[];for(let i=0;i<f.length;i+=5)ord.push(i);ord.sort((p,q)=>f[p]-f[q]);for(const i of ord)o.push(f[i+1],f[i+2],f[i+3],f[i+4]);fillInst(g.m,new Float32Array(o))}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.raw.b);gl.viewport(0,0,R.w,R.h);gl.clearDepth(1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
   tex(0,skyT);tex(1,noiseTex,gl.TEXTURE_3D);tex(2,sunSh.t,gl.TEXTURE_2D_ARRAY);tex(3,skySh.t,gl.TEXTURE_2D_ARRAY);
-  const L=Sc.L,al=mix([.10,.11,.05],[.8,.82,.86],Sc.snow);const U={uVP:VP,uEye:eye,uMound:Sc.mound,uSkyTex:0,uNoise:1,uSunMap:2,uSkyMap:3,uSunM:sunMs,uSkyM:skyMs,uSkyW:skyW,uSkyL:skyL,uSunDir:L.dir,uSunE:L.E,uBounce:L.tot.map((v,i)=>v*al[i]*.75),uAmb:L.tot.map((v,i)=>v*[.012,.014,.010][i]),uReg:Sc.reg,uOff:Sc.reg*.0016,uFogD:Math.pow(L.w.fog,2)*.02+(L.w.wet>.1?.0006:.00013),uFogC:L.tot.map(v=>v/Math.PI*.8),uSnow:Sc.snow,uFrost:Sc.frost,uWet:Sc.wet,uMist:Sc.mist};
+  const L=Sc.L,al=mix([.10,.11,.05],[.8,.82,.86],Sc.snow);const U={uVP:VP,uEye:eye,uMound:Sc.mound,uSkyTex:0,uNoise:1,uSunMap:2,uSkyMap:3,uSunM:sunMs,uSkyM:skyMs,uSkyW:skyW,uSkyL:skyL,uSunDir:L.dir,uSunE:L.E,uBounce:L.tot.map((v,i)=>v*al[i]*.75),uAmb:L.tot.map((v,i)=>v*[.012,.014,.010][i]),uReg:Sc.reg,uOff:Sc.reg*.0016,uFogD:Math.pow(L.w.fog,2)*.02+(L.w.wet>.1?.0006:.00013),uFogC:L.tot.map(v=>v/Math.PI*.8),uSnow:Sc.snow,uFrost:Sc.frost,uWet:Sc.wet,uMist:Sc.mist};R.uni=U;
   const co=Sc.col;use(P_.wood);set({...U,...own,uYoung:ss(9,3,Sc.s.a),uMoss:ss(8,40,Sc.s.a)});if(oakM.wood)draw(oakM.wood);if(Sc.stick){set({uT:[.15,0,.05,1],uRot:[1,0],uYoung:.35,uMoss:.25});draw(stick)}
   use(P_.leaf);const crown=oakM.big||!oakM.R?[0,0,0,0]:[0,(Sc.H+oakM.y0)*.5,0,Math.max(oakM.R,Sc.H*.5)*.95];const lf={uC0:co.C0,uC1:co.C1,uC2:co.C2,uTurn:Sc.marc?0:Sc.au,uVein:oakM.big?1:0,uDead:Sc.marc,uAO:.5,uCrown:crown,uFar:0};set({...U,...own,...lf});if(oakM.leaf&&oakM.leaf.c)draw(oakM.leaf);if(oakM.twig){set({uC0:[.075,.06,.045],uC1:[.10,.08,.06],uC2:[.1,.08,.06],uDead:1});draw(oakM.twig)}
   // hedgerows, thorn and woodland, nearest first; the further away, the fewer and larger the sprays
@@ -1331,7 +1391,8 @@ function inv4(m){const a=Array.from(m),o=new Float64Array(16);for(let i=0;i<4;i+
 function carry(R,hist,prev){const d=1-R.pp;gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);use(P_.taa);tex(0,hist||R.his[R.pp].t);tex(1,R.raw.t);tex(2,R.raw.d);set({uA:0,uB:1,uD:2,uInv:inv4(R.vp),uPrev:prev||R.flat,uPx:[1/R.w,1/R.h],uFirst:prev?0:1});gl.bindFramebuffer(gl.FRAMEBUFFER,R.his[d].b);gl.viewport(0,0,R.w,R.h);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);R.pp=d;R.last=R.flat;R.seen=true}
 // Put texture a on screen, mixed over texture b
 function show(R,a,b,mixv){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);use(P_.down);let src=mixv<.5&&b?b:a;R.bl.forEach(q=>{tex(0,src);set({uA:0,uPx:[.7/q.w,.7/q.h]});gl.bindFramebuffer(gl.FRAMEBUFFER,q.b);gl.viewport(0,0,q.w,q.h);gl.drawArrays(gl.TRIANGLES,0,3);src=q.t});
-  use(P_.post);tex(0,a);tex(1,b||a);R.bl.forEach((q,i)=>tex(2+i,q.t));set({uA:0,uA2:1,uB1:2,uB2:3,uB3:4,uMix:b?mixv:1,uNight:Sc.L.night,uAsp:cv.width/cv.height,uExpo:1-lerp(.26*ss(8,2,Sc.H),.72,Sc.L.night)*ss(4,-38,pit??0)+.42*ss(18,62,pit??0)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.drawArrays(gl.TRIANGLES,0,3)}
+  use(P_.post);tex(0,a);tex(1,b||a);R.bl.forEach((q,i)=>tex(2+i,q.t));set({uA:0,uA2:1,uB1:2,uB2:3,uB3:4,uMix:b?mixv:1,uNight:Sc.L.night,uAsp:cv.width/cv.height,uExpo:expo()});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.drawArrays(gl.TRIANGLES,0,3);if(!self.__still||self.__blow)drawBlow(R)}
+const expo=()=>1-lerp(.26*ss(8,2,Sc.H),.72,Sc.L.night)*ss(4,-38,pit??0)+.42*ss(18,62,pit??0);
 function prepare(t){build(t);Sc.field=fieldNow(t);{const q=settled(t);Sc.cover=q.cover;Sc.mound=q.heap<.03?0:q.heap}Sc.stick=t<Date.UTC(2034,1,19);Sc.bare=Math.max(.004,.21*Math.pow(1-Sc.cover,.8),Sc.D*1.05+.05*ss(.02,.15,Sc.D));Sc.sprout=.62*ss(.07,.7,Sc.cover)*(1-ss(.05,.3,Sc.D));Sc.shade=[.6*ss(7,15,Sc.H),Math.max(1,oakM&&oakM.R||1)];if(self.__fov)Sc.fov=self.__fov;if(yaw===null)yaw=Sc.L.az+(self.__yaw??-38);
   const L=Sc.L,w=L.w,n=dayNo(t),sd=daySeed(n),a=.4+1.1*(noise(t/DAY/1.7,77)-.5)*TAU;Sc.wind=[Math.cos(a)*(.06+.62*w.wind),Math.sin(a)*(.06+.62*w.wind)];
   // mist gathers low on still, clear, cold mornings; bows need sun and showers; haloes need thin ice cloud
@@ -1416,28 +1477,32 @@ function quickRig(){const k=quickK(),W=Math.max(2,cv.width*k|0),H=Math.max(2,cv.
 const drift=()=>{const a=Math.abs(Sc.L.k.sun.alt);return fixed!==null?1e12:Sc.life.busy?14e3:a<9?3e4:15e4};
 const UP=-76,DOWN=80;let vel2=0,py=0;
 // A new exposure behind the present one. Asked for early when fresh weather or a new random number comes in.
-let due=false;function renew(){due=false;const y=yaw;prepare(nowT());yaw=y;caption();slot=1-slot;n=0;fade=0;vk++}
+let due=false;function renew(){due=false;blowPlan();const y=yaw;prepare(nowT());yaw=y;caption();slot=1-slot;n=0;fade=0;vk++}
 let dead=false,lag=60;
+let shown=0;const reveal=(...a)=>{show(...a);shown=1};
+// Draw the loose leaves again over whatever picture is up, if nothing else has been drawn this frame
+function flutter(ts,dt){const turning=ts-moving<120,busy=blowStep(dt,!turning&&!(quick&&quick.live)&&full&&full.flat&&(fade>=1?n>=Math.min(64,Q.N):true));if(busy&&!shown&&!turning&&full.flat){if(fade<1&&n<Math.min(64,Q.N))show(full,accTex(full,1-slot),null,1);else if(fade>=1&&n>2&&!(quick&&quick.live))show(full,accTex(full,slot),null,1)}shown=0}
 function frame(ts){if(dead)return;requestAnimationFrame(frame);if(document.hidden){last=ts;return}
-  try{sizes();if(!Sc||stale){stale=false;if(quick)quick.live=false;prepare(nowT());caption();n=0;vk++}
+  try{const dt0=Math.min(.05,(ts-last)/1000);shoot(ts);if(!Blow.still)flutter(ts,dt0)}catch(e){dead=true;document.body.classList.remove('quiet');cap.textContent='The picture could not be drawn here. '+(e&&e.message||'');throw e}}
+function shoot(ts){{sizes();if(!Sc||stale){stale=false;if(quick)quick.live=false;prepare(nowT());caption();n=0;vk++}
     const raw=ts-last,dt=Math.min(.1,raw/1000);last=ts;
     if((Math.abs(vel)>.4||Math.abs(vel2)>.4)&&!held){yaw+=vel*dt;pit=clamp(pit+vel2*dt,UP,DOWN);if(pit===UP||pit===DOWN)vel2=0;vel*=Math.pow(.02,dt);vel2*=Math.pow(.02,dt);moving=ts;vk++}
     if(ts-moving<120){ // turning: a light, quick picture
       const R=quickRig();if(!primed)shadowStep(sh++);sample(R,(qn++)%16,vk,true);
       // begin from the finished picture if there is one, so nothing changes as you start to turn
       if(!R.live)carry(R,n>=16&&full.flat?accTex(full,slot):null,n>=16&&full.flat?full.flat:null);else carry(R,null,R.last);
-      R.live=true;show(R,R.his[R.pp].t,null,1);n=0;fade=1;if(ts-gap<400)ms=ms*.9+(ts-gap)*.1;gap=ts;return}
+      R.live=true;reveal(R,R.his[R.pp].t,null,1);n=0;fade=1;if(ts-gap<400)ms=ms*.9+(ts-gap)*.1;gap=ts;return}
     if(due&&fade>=1&&n>=Math.min(64,Q.N)){renew();return}
     if(n<Q.N){if(n>3&&raw<3000)lag=lag*.85+raw*.15;if(n>12&&lag>230&&scale>.45){scale*=.78;lag=60;return} // too much for this graphics card, so use fewer pixels
       const per=n<8?1:ms<14?2:1;for(let i=0;i<per&&n<Q.N;i++){shadowStep(sh++);sample(full,n,vk);accumulate(full,slot,n);n++}
       if(fade<1){ // a new exposure is building behind the old one
-        if(n>=Math.min(64,Q.N)){fade=Math.min(1,fade+dt/3);show(full,accTex(full,slot),accTex(full,1-slot),fade)}}
-      else if(quick&&quick.live){const m=ss(3,40,n);show(full,accTex(full,slot),quick.his[quick.pp].t,m);if(m>=1)quick.live=false}
-      else show(full,accTex(full,slot),null,1);
+        if(n>=Math.min(64,Q.N)){fade=Math.min(1,fade+dt/3);reveal(full,accTex(full,slot),accTex(full,1-slot),fade)}}
+      else if(quick&&quick.live){const m=ss(3,40,n);reveal(full,accTex(full,slot),quick.his[quick.pp].t,m);if(m>=1)quick.live=false}
+      else reveal(full,accTex(full,slot),null,1);
       if(n>=Q.N)doneAt=ts;return}
-    if(fade<1){fade=Math.min(1,fade+dt/3);show(full,accTex(full,slot),accTex(full,1-slot),fade);return}
+    if(fade<1){fade=Math.min(1,fade+dt/3);reveal(full,accTex(full,slot),accTex(full,1-slot),fade);return}
     if(ts-doneAt>drift())renew()
-  }catch(e){dead=true;document.body.classList.remove('quiet');cap.textContent='The picture could not be drawn here. '+(e&&e.message||'');throw e}}
+  }}
 // The caption, and the outline left by the arrow keys, fade after twenty seconds and come back when you touch anything
 let hush=0;const wake=()=>{document.body.classList.remove('quiet');clearTimeout(hush);hush=setTimeout(()=>{if(!dead)document.body.classList.add('quiet')},2e4)};
 for(const k of['pointermove','pointerdown','keydown','hashchange','focus'])addEventListener(k,wake,{passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});wake();
@@ -1449,9 +1514,9 @@ cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];con
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='6975e2c8bd63';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='f21d7d234808';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
-self.oak3={SONG,soundRig,soundStep,chorus,voice,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+self.oak3={Blow,newFlight,setOff,stepLeaf,blowStep,SONG,soundRig,soundStep,chorus,voice,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
 if(!self.__still){fresh=()=>{if(fixed===null||fixed<=Date.now())due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
