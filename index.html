@@ -658,9 +658,9 @@ void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;
   float sn=smoothstep(.45,.8,N.y)*uSnow;c=mix(c,vec3(.85),sn*.8);c=mix(c,vec3(.6),uFrost*.35);
   vec3 r=lit(c,N,vP,X,mix(uVein>0.?.46:.66,.36,uWet),.035*(1.-uDead*.7),tr,ao,aS);o=vec4(air(r,vP),1);}`;
 
-const VS_GRASS=COMMON+`const mat2 T1=mat2(.878,.479,-.479,.878),T2=mat2(.423,.906,-.906,.423),T3=mat2(-.602,.799,-.799,-.602);in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
+const VS_GRASS=COMMON+`const mat2 T1=mat2(.878,.479,-.479,.878),T2=mat2(.423,.906,-.906,.423),T3=mat2(-.602,.799,-.799,-.602);in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth,uSprout;uniform vec2 uShade;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
 void main(){float ca=cos(iT.w),sa=sin(iT.w);vec2 b=mat2(ca,-sa,sa,ca)*(aB.xy*iT.z)+iT.xy;float r=length(b);
-  float tus=vn(T2*b*4.7+2.);float patchy=(.42+.9*vn(T3*b*1.3)*vn(T1*b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(T2*b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(T3*b*9.)-.5));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV);
+  float tus=vn(T2*b*4.7+2.);float patchy=(.42+.9*vn(T3*b*1.3)*vn(T1*b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(T2*b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(T3*b*9.)-.5));keep=max(keep,uSprout*(.35+1.1*vn(T1*b*21.)));keep*=1.-uShade.x*(1.-smoothstep(uShade.y*.3,uShade.y,r))*(.6+.7*vn(T2*b*.8));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV);
   if(keep<.02||h21(b*57.3)>keep*1.6)h=0.;
   if(uBand.w>0.){float cd=length(b-uCamP.xz),q=h21(b*91.7+iT.w);if(length(vec3(b.x-uCamP.x,uCamP.y-ground(b)-h*.5,b.y-uCamP.z))<.26+h*.4)h=0.;if(q<smoothstep(uBand.z,uBand.w,cd)||q>smoothstep(uBand.x,uBand.y,cd)+.0001)h=0.;}
   float an=aR.y*6.2831+iT.w+2.2*vn(T1*b*3.3),t=aB.z;vec2 d=vec2(cos(an),sin(an));float bend=(.25+1.1*aR.z*aR.z)*h;vec2 wind=uWind*h*(.75+.5*vn(T2*b*.7));
@@ -674,7 +674,7 @@ void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;N=norm
   float ao=mix(.42,1.,pow(vC.x,.6));vec3 r=lit(c,N,vP,X,mix(.55,.35,uWet),.035,tr,ao,mix(.35,1.,vC.x));o=vec4(air(r,vP),1);}`;
 
 const VS_GROUND=COMMON+`in vec2 aP;out vec3 vP;void main(){vec3 p=vec3(aP.x,ground(aP),aP.y);vP=p;gl_Position=uVP*vec4(p,1);}`;
-const FS_GROUND=COMMON+LIGHT+`in vec3 vP;out vec4 o;uniform vec3 uG0,uG1;uniform float uBare,uLitter,uGrassR;uniform vec3 uLit;uniform vec4 uPr[40];uniform int uPrN;
+const FS_GROUND=COMMON+LIGHT+`in vec3 vP;out vec4 o;uniform vec3 uG0,uG1;uniform float uBare,uLitter,uGrassR,uSprout;uniform vec2 uShade;uniform vec3 uLit;uniform vec4 uPr[40];uniform int uPrN;
 const mat2 R1=mat2(.8253,.5647,-.5647,.8253),R2=mat2(.3624,-.9320,.9320,.3624);
 float dome(vec3 v,float k){float r=.22+.42*v.z*v.z;return v.z<k?0.:sqrt(max(0.,1.-v.x*v.x/(r*r)))*r;}
 // Tilth: clods, crumbs and grains, each size laid at its own angle
@@ -688,7 +688,7 @@ float prints(vec2 p){float h=0.;for(int i=0;i<uPrN;i++){vec4 q=uPr[i];vec2 d=p-q
     h=max(h,m);}return h;}
 void main(){vec2 p=vP.xz;float r=length(p),d=length(uEye-vP),e=max(.002,d*.0009);vec3 N=normalize(vec3(ground(p-vec2(e,0))-ground(p+vec2(e,0)),2.*e,ground(p-vec2(0,e))-ground(p+vec2(0,e))));
   float wd=r>380.?woods(p):0.;if(r>300.)N=normalize(mix(N,vec3(0,1,0),.45+.4*wd));
-  float bare=1.-smoothstep(uBare*.35,uBare*1.0,r+.22*uBare*(vn(p*9.)-.5)+.1*uBare*(vn(p*31.)-.5));float patchB=smoothstep(.70,.80,vn(p*2.7+20.)*.75+vn(p*13.)*.25)*(1.-smoothstep(9.,16.,d));float soilK=max(bare,patchB*.85);
+  float bare=1.-smoothstep(uBare*.35,uBare*1.0,r+.22*uBare*(vn(p*9.)-.5)+.1*uBare*(vn(p*31.)-.5));float patchB=smoothstep(.70,.80,vn(p*2.7+20.)*.75+vn(p*13.)*.25)*(1.-smoothstep(9.,16.,d));bare*=1.-uSprout*smoothstep(.15,.65,vn(p*27.)*.6+vn(p*71.)*.4)*1.3;float soilK=clamp(max(bare,patchB*.85),0.,1.);
   float n1=fbm(p*7.),n2=fbm(p*38.);float dry=1.-uWet;vec3 soil=mix(vec3(.050,.034,.022),vec3(.128,.092,.062),n2)*(.65+.7*n1);soil=mix(soil,soil*vec3(1.12,.95,.8),vn(p*2.1));
   float lod=clamp(1.25-d/7.,0.,1.),cav=1.,sn=smoothstep(0.,.35,uSnow-.35+.5*n1)*(r>380.?1.-.8*smoothstep(.2,.6,woods(p)):1.);
   if(lod>0.&&sn<.99){float g=max(.0007,d*.0006),a=tilth(p,lod),b=tilth(p+vec2(g,0),lod),c=tilth(p+vec2(0,g),lod);float k=lod*mix(.35,1.,soilK)*(1.-sn);N=normalize(N-vec3(b-a,0,c-a)/g*k*.85);cav=mix(1.,smoothstep(-.001,.011,a),.75*k);soil*=.62+.75*smoothstep(0.,.016,a);
@@ -699,7 +699,7 @@ void main(){vec2 p=vP.xz;float r=length(p),d=length(uEye-vP),e=max(.002,d*.0009)
   vec3 under=soil*vec3(1.1,1.05,.8);
   if(d<9.){float lw=1.-smoothstep(5.,9.,d);float mo=smoothstep(.52,.68,vn(p*3.7+40.)*.6+vn(p*17.)*.4);vec3 moss=mix(vec3(.045,.075,.014),vec3(.13,.17,.03),vn(p*210.)*vn(p*95.)*1.8);under=mix(under,moss,mo*lw*.8);
     for(int i=0;i<4;i++){float k=float(i);vec2 t=straw(i%2==0?R1*p+k*3.1:R2*p-k*1.7,38.+k*17.,k*7.);under=mix(under,mix(vec3(.13,.095,.05),vec3(.40,.33,.19),t.y*t.y),t.x*lw*.8*step(.3,t.y+.15));}}
-  vec3 c=mix(mix(under,grass,smoothstep(2.5,13.,d)*.85+.12),soil,soilK);
+  vec3 c=mix(mix(under,grass,(smoothstep(2.5,13.,d)*.85+.12)*(1.-uShade.x*(1.-smoothstep(uShade.y*.3,uShade.y,r))*.8)),soil,soilK);
   float lt=uLitter*smoothstep(.48,.6,vn(p*17.)*.6+vn(p*41.+3.)*.4);c=mix(c,uLit*(.5+.9*vn(p*23.)),lt);
   c*=mix(1.,.5,uWet*.6);float fr=uFrost*(.25+.75*n2)*mix(.6,1.,cav)*(1.-bare*.25);c=mix(c,vec3(.5,.54,.58),fr*.7);
   if(sn>0.&&d<14.){float g=max(.0015,d*.0007);float a=vn(p*31.)*.004+vn(p*120.)*.0009,b=vn((p+vec2(g,0))*31.)*.004+vn((p+vec2(g,0))*120.)*.0009,q=vn((p+vec2(0,g))*31.)*.004+vn((p+vec2(0,g))*120.)*.0009;N=normalize(N-vec3(b-a,0,q-a)/g*sn*.8);}
@@ -825,7 +825,9 @@ function lifeNow(t,Sc){
   if(self.__show){const K=self.__show,c=Math.ceil(Math.sqrt(K.length));K.forEach((k,i)=>put(k,{x:((i%c)-(c-1)/2)*(self.__gap||.12),z:((i/c|0)-(c-1)/2)*(self.__gap||.12),a:.5,u:.5,v:.5,w:.5},1,{y:.05,t:0,vary:0,mot:70}))}
   if(near&&!self.__show){
     // the ground itself
-    for(const q of pop('crumb',430,1,0,.36,0)){const r=Math.pow(q.u,.8)*(.10+.24*q.v),a=q.a;const m=Sc.mound;if(cold<.6)put('crumb'+q.id%3,{...q,x:Math.cos(a)*r,z:Math.sin(a)*r},(.0016+.0085*Math.pow(q.w,3.2))*m,{vary:1,mot:240,t:3,y:.001})}
+    for(const q of pop('crumb',430,1,0,.36,0)){const r=Math.pow(q.u,.8)*(.10+.24*q.v),a=q.a;const m=Sc.mound;if(cold<.6)put('crumb'+q.id%3,{...q,x:Math.cos(a)*r,z:Math.sin(a)*r},(.0016+.0085*Math.pow(q.w,3.2))*Math.pow(m,1.3)*(1-Sc.cover),{vary:1,mot:240,t:3,y:.001})}
+    // the first plants to take the bare earth
+    for(const q of pop('settler',13,1,.075,.24,0))if(cold<.4)put(['clover','rosette','clover','plantain'][q.id%4],q,(.3+.25*q.v)*(q.id%4===1||q.id%4===3?.75:1.3)*ss(.12+q.u*.35,.3+q.u*.35,Sc.cover)*(1-ss(.04,.15,Sc.D)),{sway:.3,vary:.45,mot:80,t:.15});
     for(const q of pop('stone',34,3,.12,6,.5))if(cold<.6)put('stone'+q.id%3,q,.0035+.014*Math.pow(q.u,3),{vary:.8,mot:140,t:.7});
     const wormy=inS(d,70,60,1,2)*0+(1-inS(d,95,130,262,290))*ss(-2,4,w.temp+3)*(cold?0:1);for(const q of pop('cast',74,3,.22,6.5,.55))if(q.w<wormy)put('cast',q,.65+.6*q.v,{vary:.5,mot:200,t:.2});
     for(const q of pop('clover',760,42,.3,6.5,.42))if(cold<.4)put('clover',q,(.55+.6*q.v)*lerp(.62,1,inS(d,85,130,280,330)),{sway:.4,vary:.5,mot:90});
@@ -869,6 +871,13 @@ function lifeNow(t,Sc){
   const list=Object.values(out).map(q=>({...q,m:thing(q.k),d:new Float32Array(q.d)}));air.forEach(q=>{q.d=new Float32Array(q.d);q.air=1;q.vary=.1;q.mot=8;list.push(q)});list.forEach(q=>fillInst(q.m,q.d));
   const dew=cold?0:Math.max(clamp(w.wet*1.5)*.6,sun<14&&w.wind<.45&&w.cloud<.75&&w.temp>.5?.42*(1-ss(6,14,sun)):0);
   return{list,fur,prints:pr.slice(0,160),dew,busy:fur.length+air.length>0}}
+
+// ---------- The dug earth greening over ----------
+// Warmth and rain, added up month by month since planting, from the measured climate where there is one.
+const MT=[4.9,6.3,7.6,9.4,13,16.4,18.3,18.1,15.6,12,7.8,6.3],MR=[50,49,54,40,56,59,64,52,59,66,60,64]; // means here, 2016 to 2025
+function settled(t){let warm=0,rain=0;for(let k=0;k<120;k++){const y=2026+Math.floor((11+k)/12),m=(11+k)%12,a=Math.max(PLANTED,Date.UTC(y,m,1)),b=Date.UTC(y,m+1,1);if(a>=t)break;const f=(Math.min(t,b)-a)/(b-Date.UTC(y,m,1)),c=CLIM[y],full=c&&c.N&&c.N[m]>=27&&typeof c.T[m]==='number',T=full?c.T[m]:MT[m]+trend(y),r=full?c.R[m]:MR[m];
+    rain+=r*f;warm+=f*clamp((T-5)/12,0,1.1)*clamp(r/48,.3,1.1)}
+  return{cover:t<PLANTED?0:1-Math.exp(-warm/6.2),heap:Math.exp(-rain/760)}}
 
 // ---------- Small things: soil, stones, casts, plants, leaves, fungi ----------
 // Every vertex carries its own colour, how shiny it is, how much light passes through it, and how far it sways.
@@ -1133,7 +1142,7 @@ function shadowStep(k){gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl
   evenLight();gl.disable(gl.POLYGON_OFFSET_FILL)}
 
 // ---------- One sample of the picture ----------
-const grassU=(g,i)=>({uBand:i===undefined?[0,0,0,0]:[i?GR[i-1].r*.62:-2,i?GR[i-1].r*.97:-1,g.r*.62,g.r*.97],uH:.115*Sc.s.gh*Sc.field.tall,uBare:Sc.bare,uSnowV:Sc.snow,uWidth:g.w,uWind:Sc.wind});
+const grassU=(g,i)=>({uBand:i===undefined?[0,0,0,0]:[i?GR[i-1].r*.62:-2,i?GR[i-1].r*.97:-1,g.r*.62,g.r*.97],uH:.115*Sc.s.gh*Sc.field.tall,uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uSnowV:Sc.snow,uWidth:g.w,uWind:Sc.wind});
 let yaw=null,pit=null; // pit: how far the eye looks down, in degrees. Below zero it looks up.
 const level=()=>lerp(11,-Math.asin(clamp((Sc.c-1.68)/Sc.dist(),-.9,.9))/rad,ss(.9,3.4,Sc.H));
 // Turning keeps the tree at the centre. Going down, the eye meets the ground; past that it comes in towards the tree and looks up.
@@ -1163,7 +1172,7 @@ function sample(R,n,vkey,turning){
   const life=Sc.life;use(P_.thing);for(const k of life.list){set({...U,uLens:[C.e[0],0,C.e[2],k.air?0:.75],uWind:k.sway?Sc.wind.map(v=>v*k.sway):[0,0],uSit:k.sit||[0,0,0],uVary:k.vary??.3,uMot:k.mot??60,uSol:0,...(k.air?{uSnow:0,uFrost:0}:{uSnow:Sc.snow,uFrost:Sc.frost})});draw(k.m)}
   if(life.fur.length){use(P_.fur);for(const k of life.fur){const l=Math.hypot(k.T[0]-C.e[0],k.T[2]-C.e[2]),ns=Math.max(4,Math.round(k.n*Math.min(1,3.5*k.len*R.h/(l*ty*2*9)))),m=k.m;set({...U,...furU(k),uShells:ns});gl.bindVertexArray(m.a);gl.drawElementsInstanced(gl.TRIANGLES,m.n,gl.UNSIGNED_INT,0,ns)}}
   if(life.dew>.02){use(P_.dew);set({...U,...grassU(GR[0],0),uCamP:C.e,uDew:life.dew,uPxM:R.h*.5/ty});const m=GR[0].m;if(m.c){gl.bindVertexArray(m.a);gl.drawElementsInstanced(gl.POINTS,m.n,gl.UNSIGNED_INT,0,m.c)}}
-  use(P_.ground);set({...U,uG0:co.G0,uG1:co.G1,uBare:Sc.bare,uGrassR:80,uPr:life.pu,uPrN:life.pn,uLitter:(1-Sc.snow)*(Sc.s.a>4?ss(300,335,Sc.s.d)+ss(110,40,Sc.s.d)*.7:.0),uLit:[.17,.095,.04]});draw(groundM);
+  use(P_.ground);set({...U,uG0:co.G0,uG1:co.G1,uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uGrassR:80,uPr:life.pu,uPrN:life.pn,uLitter:(1-Sc.snow)*(Sc.s.a>4?ss(300,335,Sc.s.d)+ss(110,40,Sc.s.d)*.7:.0),uLit:[.17,.095,.04]});draw(groundM);
   use(P_.sky);set({...U,uCam:new Float32Array([...C.x,...C.y,...V.mul(C.f,-1)]),uTan:[tx,ty],uJit:[-jx*tx,-jy*ty],uDisc:L.disc,uBodyDir:L.dir,uBodySun:L.bodySun,uBodyR:L.bodyR,uIsMoon:L.isMoon?1:0,uCover:clamp(L.w.cloud*1.02),uGrey:L.grey,uTreeC:L.tot.map((v,i)=>v*[.018,.022,.012][i]),uSeed:(n%256)/256,uDrift:(Sc.t%(40*DAY))/1000*(3+L.w.wind*9)%200000,uGal:Sc.gal,uMW:Sc.mw,uBow:Sc.bow,uHalo:Sc.halo,uAur:Sc.aur});gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
   if(starM.m&&L.starK>0){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.DST_ALPHA,gl.ONE,gl.ZERO,gl.ONE);gl.depthMask(false);use(P_.star);set({uVP:VP0,uPx:Math.max(1.2,R.h/900),uK:L.starK*L.night*Math.pow(1-L.w.cloud,.35)*30});gl.bindVertexArray(starM.m.a);gl.drawArrays(gl.POINTS,0,starM.m.n);gl.disable(gl.BLEND);gl.depthMask(true)}
   if(Sc.fall>.01){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);use(P_.fall);set({...U,uWind:Sc.wind.map(v=>v*2.2),uKind:Sc.falls,uPxW:2*ty/R.h,uCamP:C.e});gl.bindVertexArray(fallM.a);gl.drawElements(gl.TRIANGLES,6*Math.floor(fallM.n/6*Math.min(1,Sc.fall)),gl.UNSIGNED_INT,0);gl.disable(gl.BLEND);gl.depthMask(true)}}
@@ -1176,7 +1185,7 @@ function carry(R,hist,prev){const d=1-R.pp;gl.disable(gl.DEPTH_TEST);gl.disable(
 // Put texture a on screen, mixed over texture b
 function show(R,a,b,mixv){gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);use(P_.down);let src=mixv<.5&&b?b:a;R.bl.forEach(q=>{tex(0,src);set({uA:0,uPx:[.7/q.w,.7/q.h]});gl.bindFramebuffer(gl.FRAMEBUFFER,q.b);gl.viewport(0,0,q.w,q.h);gl.drawArrays(gl.TRIANGLES,0,3);src=q.t});
   use(P_.post);tex(0,a);tex(1,b||a);R.bl.forEach((q,i)=>tex(2+i,q.t));set({uA:0,uA2:1,uB1:2,uB2:3,uB3:4,uMix:b?mixv:1,uNight:Sc.L.night,uAsp:cv.width/cv.height,uExpo:1-lerp(.26*ss(8,2,Sc.H),.72,Sc.L.night)*ss(4,-38,pit??0)+.42*ss(18,62,pit??0)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.drawArrays(gl.TRIANGLES,0,3)}
-function prepare(t){build(t);Sc.field=fieldNow(t);Sc.mound=t<shootDay()+400*DAY?1:clamp(1-(t-shootDay()-400*DAY)/(300*DAY));Sc.stick=t<Date.UTC(2034,1,19);Sc.bare=Math.max(.21,Sc.D*1.1+.12);if(self.__fov)Sc.fov=self.__fov;if(yaw===null)yaw=Sc.L.az+(self.__yaw??-38);
+function prepare(t){build(t);Sc.field=fieldNow(t);{const q=settled(t);Sc.cover=q.cover;Sc.mound=q.heap<.03?0:q.heap}Sc.stick=t<Date.UTC(2034,1,19);Sc.bare=Math.max(.004,.21*Math.pow(1-Sc.cover,.8),Sc.D*1.05+.05*ss(.02,.15,Sc.D));Sc.sprout=.62*ss(.07,.7,Sc.cover)*(1-ss(.05,.3,Sc.D));Sc.shade=[.6*ss(7,15,Sc.H),Math.max(1,oakM&&oakM.R||1)];if(self.__fov)Sc.fov=self.__fov;if(yaw===null)yaw=Sc.L.az+(self.__yaw??-38);
   const L=Sc.L,w=L.w,n=dayNo(t),sd=daySeed(n),a=.4+1.1*(noise(t/DAY/1.7,77)-.5)*TAU;Sc.wind=[Math.cos(a)*(.06+.62*w.wind),Math.sin(a)*(.06+.62*w.wind)];
   // mist gathers low on still, clear, cold mornings; bows need sun and showers; haloes need thin ice cloud
   const sun=L.k.sun.alt;Sc.mist=(w.wind<.42&&w.cloud<.6&&w.wet<.1&&sun<11&&sun>-20&&hash(sd,5)<.5?.05*ss(.42,.1,w.wind)*(1-ss(4,11,sun)):0);
@@ -1236,9 +1245,9 @@ cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];con
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='ec014508b1e0';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='0c160b6bb7d5';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
-self.oak3={REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+self.oak3={settled,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
 if(!self.__still){fresh=()=>{if(fixed===null||fixed<=Date.now())due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
