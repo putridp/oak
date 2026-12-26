@@ -1301,8 +1301,8 @@ const LI=Object.assign([[3,4],[4,4],[5,2]],{stride:40}),GI=Object.assign([[3,4]]
 const tex=(unit,t,target=gl.TEXTURE_2D)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,t)};
 
 const P_={bake:prog(VS_FULL,FS_BAKE),grassQ:prog(VS_GRASS_Q,FS_GRASS_Q),groundQ:prog(VS_GROUND_Q,FS_GROUND_Q),wood:prog(VS_WOOD,FS_WOOD),leaf:prog(VS_LEAF,FS_LEAF),grass:prog(VS_GRASS,FS_GRASS),ground:prog(VS_GROUND,FS_GROUND),sky:prog(VS_FULL,FS_SKY),star:prog(VS_STAR,FS_STAR),acc:prog(VS_FULL,FS_ACC),down:prog(VS_FULL,FS_DOWN),post:prog(VS_FULL,FS_POST),taa:prog(VS_FULL,FS_TAA),dWood:prog(VS_WOOD,FS_DEPTH),dLeaf:prog(VS_LEAF,FS_DEPTH),dGrass:prog(VS_GRASS,FS_DEPTH),thing:prog(VS_THING,FS_THING),dThing:prog(VS_THING,FS_DEPTH),fur:prog(VS_FUR,FS_FUR),dFur:prog(VS_FUR,FS_DEPTH),dew:prog(VS_DEW,FS_DEW),fall:prog(VS_FALL,FS_FALL),water:prog(VS_WATER,FS_WATER),blow:prog(VS_THING,FS_BLOW),blot:prog(VS_THING,FS_BLOT),copy:prog(VS_FULL,FS_COPY)};
-// The three for turning may come later than the rest
-const LATER=[P_.bake,P_.grassQ,P_.groundQ],allReady=()=>Object.values(P_).every(P=>LATER.includes(P)||ready(P));
+// The full ground takes Windows many seconds to prepare the first time. Until it is ready the light picture stands in for it.
+const LATER=[P_.bake,P_.grassQ,P_.groundQ],allReady=()=>Object.values(P_).every(P=>P===P_.ground||ready(P));
 
 // 3D noise for the clouds
 const noiseTex=(()=>{const n=48,d=new Uint8Array(n*n*n*4),r=rng(909);const wor=c=>{const p=[];for(let i=0;i<c*c*c;i++)p.push([r(),r(),r()]);return(x,y,z)=>{const X=Math.floor(x*c),Y=Math.floor(y*c),Z=Math.floor(z*c);let m=9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){const i=(X+a+c)%c,j=(Y+b+c)%c,k=(Z+e+c)%c,q=p[i*c*c+j*c+k],u=X+a+q[0]-x*c,v=Y+b+q[1]-y*c,w=Z+e+q[2]-z*c,s=u*u+v*v+w*w;if(s<m)m=s}return 1-Math.min(1,Math.sqrt(m))}};
@@ -1468,10 +1468,10 @@ function caption(){const t=Sc.t,n=dayIx(t)+1,y=(t-PLANTED)/YEAR;cap.textContent=
 let full=null,quick=null,slot=0,n=0,fade=1,last=0,moving=0,vk=0,vel=0,dirty=true,stale=false,ms=30,scale=1,doneAt=0;
 // The moving picture. Each step is [share of the full resolution, share of the detail]. It starts low on a phone, drops a step
 // as soon as frames come late, and tries a step up only after a long smooth run. A step up that failed is not tried again.
-const EASE=[[1,1],[.8,.8],[.62,.6],[.48,.42],[.36,.3],[.27,.2],[.2,.12]];let ease=Q.N<200?4:2,late=0,good=0,roof=0,tried=-1e9,skip=0;
+const EASE=[[1,1],[.8,.8],[.62,.6],[.48,.42],[.36,.3],[.27,.2],[.2,.12]];let ease=Q.N<200?4:3,late=0,good=0,roof=0,tried=-1e9,skip=0;
 function pacer(gap,ts){if(gap>300){skip=4;return}if(skip>0){skip--;return} // the first few frames still wait for the slow picture
-  if(gap>27){late+=gap>50?2:1;good=0}else{late=Math.max(0,late-.25);if(gap<20)good++}
-  if(late>=3&&ease<EASE.length-1){if(ts-tried<4e3)roof=ease+1;ease++;late=good=0}else if(good>90&&ease>roof){ease--;good=late=0;tried=ts}}
+  if(gap>22){late+=gap>34?2:1;good=0}else{late=Math.max(0,late-.25);if(gap<18.5)good++}
+  if(late>=4&&ease<EASE.length-1){if(ts-tried<4e3)roof=ease+1;ease++;late=good=0}else if(good>90&&ease>roof){ease--;good=late=0;tried=ts}}
 function sizes(){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1,k=Math.min(d,Math.sqrt(8.3e6/(w*h)))*scale,W=Math.max(2,Math.round(w*k)),H=Math.max(2,Math.round(h*k));if(cv.width!==W||cv.height!==H||!full){cv.width=W;cv.height=H;if(full)full.free();if(quick)quick.free();full=rig(W,H);quick=null;n=0;fade=1;vk++;if(Sc)caption()}}
 function quickRig(){const k=EASE[ease][0],W=Math.max(2,cv.width*k|0),H=Math.max(2,cv.height*k|0);if(!quick||Math.abs(quick.w-W)>W*.04){const was=quick;quick=quickRigOf(W,H);if(was){if(was.live)quick.from=was;else was.free()}}return quick}
 const drift=()=>{const a=Math.abs(Sc.L.k.sun.alt);return fixed!==null?1e12:Sc.life.busy?14e3:a<9?3e4:15e4};
@@ -1488,7 +1488,8 @@ function shoot(ts){{sizes();if(!Sc||stale){stale=false;if(quick)quick.live=false
     const raw=ts-last,dt=Math.min(.1,raw/1000);last=ts;
     if(zoom!==zoomTo){const g=Math.log(zoomTo/zoom);zoom=Math.abs(g)<.004?zoomTo:zoom*Math.exp(g*(1-Math.exp(-dt*14)));moving=ts;vk++}
     if((Math.abs(vel)>.4/zoom||Math.abs(vel2)>.4/zoom)&&!held){yaw+=vel*dt;pit=clamp(pit+vel2*dt,UP,DOWN);if(pit===UP||pit===DOWN)vel2=0;vel*=Math.pow(.02,dt);vel2*=Math.pow(.02,dt);moving=ts;vk++}
-    if(ts-moving<(held?600:120)){ // turning: a light, quick picture. A finger that only pauses does not start the slow one
+    const early=!ready(P_.ground);if(early&&!Maps.ready){mapStep();return}
+    if(early||ts-moving<(held?600:120)){ // turning: a light, quick picture. A finger that only pauses does not start the slow one
       const R=quickRig();if(!primed)shadowStep(sh++);sample(R,(qn++)%16,vk,EASE[ease][1]);
       // begin from the finished picture if there is one, so nothing changes as you start to turn
       if(R.from){const o=R.from;R.from=null;carry(R,o.his[o.pp].t,o.last);o.free()}else if(!R.live)carry(R,n>=16&&full.flat?accTex(full,slot):null,n>=16&&full.flat?full.flat:null);else carry(R,null,R.last);
@@ -1524,7 +1525,7 @@ cv.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey){if(e.key==='+'||e.k
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='27d4747bd322';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='1fdb8afe9d58';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
 self.oak3={P_,LATER,allReady,get zoom(){return zoom},set zoom(v){zoom=zoomTo=v},Maps,mapStep,Blow,newFlight,setOff,stepLeaf,blowStep,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w,ease,zoom,maps:Maps.ready}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
