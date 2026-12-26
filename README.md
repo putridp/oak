@@ -4,6 +4,8 @@ An oak, growing in real time since 18:18 UTC on 25 December 2026, at 52.5° N, 0
 
 See it at https://putridp.github.io/oak/
 
+Drag to turn, pinch or scroll to zoom, and double tap or double click to go back.
+
 ## Looking back and forward
 
 Add a date to the address:
