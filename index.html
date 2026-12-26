@@ -1218,7 +1218,11 @@ const up=e=>{if(held&&e.timeStamp-pt>90)vel=vel2=0;held=false};cv.addEventListen
 cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];const v={ArrowUp:-1,ArrowDown:1}[e.key];if(d||v){e.preventDefault();if(d)vel=clamp(vel+d*28,-90,90);if(v)vel2=clamp(vel2+v*22,-60,60);moving=performance.now()}});
 addEventListener('hashchange',()=>{readHash();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
-self.oak3={guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+// A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
+const BUILD='a1434a1d9ff7';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+  const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
+self.oak3={BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
 if(!self.__still){fresh=()=>{if(fixed===null)due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
 })()}catch(e){document.getElementById('cap').textContent='The picture could not be drawn here. '+e.message;console.error(e)}</script></body></html>
