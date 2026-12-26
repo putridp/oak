@@ -17,6 +17,12 @@ A date that has passed shows what happened. A date still to come shows one possi
 
 The rules of growth are in `index.html`. What they lack is chance. Five times a year (noon UTC on 1 April, May, June, July and November) the tree takes a random number from [drand](https://drand.love), a public service. No one can know a number before its moment. One more number each midnight decides which animals come by. The same numbers always give the same oak.
 
+## One thing leads to another
+
+Each year follows from the one before, using the same public numbers and the measured winters. Voles feed owls, hard winters thin the small birds, a glut of acorns brings jays, and the acorns they forget come up as young oaks. One robin holds the field at a time, with its own small mark, until another takes over. A hollow near the oak fills with real rain and freezes in real cold. The oak itself is protected: nothing in the field can kill it.
+
+The speaker in the corner turns on sound, which is made by the page itself and follows the season, the light and the weather.
+
 ## The record
 
 A daily job (`.github/workflows/keep-the-record.yml`) saves these in the `record` folder:
