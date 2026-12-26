@@ -20,18 +20,13 @@ html,body{height:100%;margin:0;background:#0b0e14;overflow:hidden}
 #view:active{cursor:grabbing}
 #cap{position:fixed;left:max(18px,2.2vw);bottom:max(14px,2.2vh);margin:0;color:#fff;font:400 15px/1.35 "Alegreya Sans","Gill Sans",sans-serif;text-shadow:0 0 6px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.6);pointer-events:none}
 #cap{transition:opacity .4s}
-#ear{position:fixed;right:max(8px,1.6vw);bottom:max(4px,1.4vh);width:44px;height:44px;padding:10px;border:0;background:none;color:#fff;opacity:.85;cursor:pointer;filter:drop-shadow(0 0 3px rgba(0,0,0,.7));transition:opacity .4s}
-#ear:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:6px}
-#ear .w,#ear.on .x{display:none}#ear.on .w{display:inline}
-.quiet #ear{opacity:0;transition:opacity 3s}
 #cap{right:64px}
 .quiet #cap{opacity:0;transition:opacity 3s}
 .quiet #view{outline-color:transparent}
 </style></head><body>
 <canvas id="view" tabindex="0" role="img" aria-label="An oak growing in a field, in real time. Drag or use the arrow keys to walk around it, look down at the ground or up at the sky."></canvas>
 <p id="cap">Growing…</p>
-<button id="ear" type="button" aria-label="Sound" aria-pressed="false" title="Sound"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="x" d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
-<noscript><style>#cap,#ear{display:none}</style><p style="color:#fff;padding:2em">This page draws an oak and needs JavaScript.</p></noscript>
+<noscript><style>#cap{display:none}</style><p style="color:#fff;padding:2em">This page draws an oak and needs JavaScript.</p></noscript>
 <script>/*
  MIT
 
@@ -1403,63 +1398,6 @@ function prepare(t){build(t);Sc.field=fieldNow(t);{const q=settled(t);Sc.cover=q
   Sc.gal=new Float32Array(9);if(dk>0){const tm=A.MakeTime(new Date(t)),H=A.Rotation_HOR_EQJ(tm,OBS).rot,G=A.Rotation_EQJ_GAL().rot;[[0,-1,0],[0,0,1],[-1,0,0]].forEach((v,c)=>{const q=[0,1,2].map(j=>H[0][j]*v[0]+H[1][j]*v[1]+H[2][j]*v[2]),g=[0,1,2].map(j=>G[0][j]*q[0]+G[1][j]*q[1]+G[2][j]*q[2]);Sc.gal.set(g,c*3)})}
   Sc.life=lifeNow(t,Sc);const pr=Sc.life.prints;Sc.life.pn=pr.length/4;Sc.life.pu=new Float32Array(160);Sc.life.pu.set(pr)}
 
-// ---------- Sound, only when asked for ----------
-// Everything is made here from sine waves and noise, so there are no recordings to lose. What sings depends on the month,
-// the sun, the weather and which birds had a good year.
-let AC=null,SN=null,soundOn=false;
-function soundRig(ac){const out=ac.createGain();out.gain.value=0;const comp=ac.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=5;out.connect(comp);comp.connect(ac.destination);
-  const nb=ac.createBuffer(2,ac.sampleRate*7,ac.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c),r=rng(301+c);let b=0;for(let i=0;i<d.length;i++){const w=r()*2-1;b=.97*b+.03*w;d[i]=b*2.6+w*.16}const f=ac.sampleRate*.4|0;for(let i=0;i<f;i++){const k=i/f;d[i]=d[i]*Math.sqrt(k)+d[d.length-f+i]*Math.sqrt(1-k)}}
-  const noiseAt=(type,f,q)=>{const s=ac.createBufferSource();s.buffer=nb;s.loop=true;s.loopEnd=6.6;const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=ac.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(out);s.start(0,Math.abs(f)%5);return{f:fl,g:g.gain}};
-  // open air: a short, dull tail
-  const ir=ac.createBuffer(2,ac.sampleRate*1.6,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c),r=rng(311+c);let l=0;for(let i=0;i<d.length;i++){const t=i/ac.sampleRate;l+=(r()*2-1-l)*.35;d[i]=l*Math.exp(-t*4.2)*.5}}const rev=ac.createConvolver();rev.buffer=ir;const rg=ac.createGain();rg.gain.value=.35;rev.connect(rg);rg.connect(out);
-  return{ac,out,rev,nb,wind:noiseAt('lowpass',340,.4),gust:noiseAt('bandpass',620,.7),leaf:noiseAt('highpass',2600,.3),rain:noiseAt('highpass',1500,.2),drip:noiseAt('bandpass',5200,.6)}}
-// a voice somewhere in the field: how loud, how far left or right, how much of the open air on it
-function voice(S,far,pan){const ac=S.ac,g=ac.createGain(),l=ac.createBiquadFilter(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();l.type='lowpass';l.frequency.value=lerp(12000,2600,far);g.gain.value=lerp(.30,.035,Math.sqrt(far));if(p.pan)p.pan.value=clamp(pan,-1,1);g.connect(l);l.connect(p);p.connect(S.out);const w=ac.createGain();w.gain.value=lerp(.25,1.6,far);p.connect(w);w.connect(S.rev);return g}
-// one note: pitches in Hz spread evenly over d seconds
-function note(S,to,t,d,f,a=1,type='sine',at=.012,buzz=0,bf=0){const ac=S.ac,o=ac.createOscillator(),g=ac.createGain();o.type=type;if(f.length<2)f=[f[0],f[0]];o.frequency.setValueCurveAtTime(new Float32Array(f),t,d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+Math.min(at,d*.4));g.gain.setValueAtTime(a,t+d*.62);g.gain.linearRampToValueAtTime(0,t+d);if(buzz){const m=ac.createOscillator(),mg=ac.createGain();m.frequency.value=bf;mg.gain.value=buzz;m.connect(mg);mg.connect(o.frequency);m.start(t);m.stop(t+d+.02)}o.connect(g);g.connect(to);o.start(t);o.stop(t+d+.02)}
-function hiss(S,to,t,d,f0,f1,q,a){const ac=S.ac,s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=S.nb;b.type='bandpass';b.Q.value=q;b.frequency.setValueAtTime(f0,t);b.frequency.linearRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+d*.2);g.gain.setValueAtTime(a,t+d*.6);g.gain.linearRampToValueAtTime(0,t+d);s.connect(b);b.connect(g);g.connect(to);s.start(t,(t*7)%5,d+.05)}
-const SONG={ // each takes the rig, a voice, a start time and a source of chance, and returns how long it lasts
-  robin(S,v,t,r){const t0=t,n=2+Math.floor(r()*3);for(let i=0;i<n;i++){const k=r();if(k<.35){let f=5200+r()*2400;const m=3+Math.floor(r()*5);for(let j=0;j<m;j++){note(S,v,t,.055+r()*.05,[f,f*(.82+r()*.3)],.5);t+=.075+r()*.03;f*=.95+r()*.08}}else if(k<.7){let f=2500+r()*1300;const m=2+Math.floor(r()*4);for(let j=0;j<m;j++){const d=.10+r()*.12;note(S,v,t,d,[f,f*(1+(r()-.5)*.4),f*(.9+r()*.2)],.8);t+=d+.02;f=2300+r()*2200}}else{const f=3300+r()*2600,d=.35+r()*.35,q=[];for(let j=0;j<=24;j++)q.push(f*(1+.13*Math.sin(j*1.9))*(1-j*.006));note(S,v,t,d,q,.55);t+=d+.03}t+=.03+r()*.07}return t-t0},
-  blackbird(S,v,t,r){const t0=t,n=4+Math.floor(r()*4);for(let i=0;i<n;i++){const f=1650+r()*1150,d=.13+r()*.22;note(S,v,t,d,[f,f*(.86+r()*.32),f*(.88+r()*.26)],1,'sine',.03);if(r()<.3)note(S,v,t+.02,d*.8,[f*1.5,f*1.42],.18);t+=d+.02+r()*.09}for(let i=0;i<4+r()*5;i++){const f=4300+r()*3200;note(S,v,t,.035+r()*.03,[f,f*(.7+r()*.6)],.22);t+=.05+r()*.03}return t-t0},
-  thrush(S,v,t,r){const t0=t;for(let q=0;q<3+r()*3;q++){const m=[],k=1+Math.floor(r()*3);for(let i=0;i<k;i++){const f=2100+r()*2400;m.push([f,f*(.7+r()*.65),f*(.75+r()*.5),.07+r()*.13])}const reps=2+Math.floor(r()*3);for(let j=0;j<reps;j++){for(const[a,b,c,d]of m){note(S,v,t,d,[a,b,c],.85);t+=d+.02}t+=.09}t+=.35+r()*.5}return t-t0},
-  wren(S,v,t,r){const t0=t;for(let p=0;p<4+r()*2;p++){const f=4300+r()*2300,rate=p===2?.034:.062+r()*.03,m=p===2?18:5+Math.floor(r()*6),b=f*(.72+r()*.5);for(let j=0;j<m;j++){note(S,v,t,rate*.8,[f,b],.75,'sine',.011);t+=rate}t+=.02}return t-t0},
-  greattit(S,v,t,r){const t0=t,a=4100+r()*700,b=a*(.70+r()*.1),n=4+Math.floor(r()*5),q=.13+r()*.04;for(let i=0;i<n;i++){note(S,v,t,q*.8,[a,a*.98],.8,'triangle',.01);note(S,v,t+q,q*.95,[b,b*1.01],.8,'triangle',.01);t+=q*2.15}return t-t0},
-  chiffchaff(S,v,t,r){const t0=t,n=8+Math.floor(r()*9);for(let i=0;i<n;i++){const hi=r()<.52;note(S,v,t,.10,hi?[6300,4900,4700]:[5200,3900,3700],.7,'sine',.011);t+=.24+r()*.03}return t-t0},
-  skylark(S,v,t,r){const t0=t,end=t+9+r()*9;while(t<end){const f=2600+r()*3600,m=2+Math.floor(r()*7),b=f*(.75+r()*.55),d=.035+r()*.05;for(let j=0;j<m;j++){note(S,v,t,d,[f,b,f*(.9+r()*.2)],.42,'sine',.011);t+=d+.012}}return t-t0},
-  woodpigeon(S,v,t,r){const t0=t,f=452+r()*36;for(let q=0;q<2+Math.floor(r()*3);q++)for(const[d,k,a,g]of[[.34,1,.6,.06],[.62,1.07,1,.10],[.55,1.02,.85,.16],[.24,1.06,.6,.05],[.40,.98,.65,.22]]){note(S,v,t,d,[f*k*.95,f*k,f*k*.98,f*k*.92],a*1.5,'sine',.07,14,27);hiss(S,v,t,d,f*k*2,f*k*1.8,4,a*.10);t+=d+g}return t-t0},
-  cuckoo(S,v,t,r){const t0=t;for(let i=0;i<4+r()*7;i++){note(S,v,t,.20,[690,668,660],1.3,'sine',.03);note(S,v,t+.34,.30,[545,532,522],1.3,'sine',.04);t+=1.28}return t-t0},
-  rook(S,v,t,r){const t0=t;for(let i=0;i<1+Math.floor(r()*4);i++){const f=235+r()*70,d=.30+r()*.18;for(const[k,a]of[[1,.30],[3.1,.26],[4.2,.20],[5.9,.10]])note(S,v,t,d,[f*k*.92,f*k*1.05,f*k*.86],a,'sawtooth',.03,42,63+r()*20);hiss(S,v,t,d,1250,950,1.6,.5);t+=d+.16+r()*.4}return t-t0},
-  tawny(S,v,t,r){const t0=t,f=760+r()*90;if(r()<.3){note(S,v,t,.32,[f*1.2,f*2.05,f*1.9,f*1.1],.8,'triangle',.03);return .4}note(S,v,t,.75,[f*.94,f,f,f*.93],1.2,'sine',.10);t+=2.3+r()*1.4;note(S,v,t,.11,[f*.9,f*.93],.5,'sine',.03);t+=.28;const q=[];for(let j=0;j<=40;j++)q.push(f*(1+.028*Math.sin(j*2.4))*(j<4?.95:1)*(1-.06*Math.max(0,j-32)/8));note(S,v,t,1.7,q,1.2,'sine',.10);return t+1.7-t0},
-  bluetit(S,v,t,r){const t0=t,f=6900+r()*500;for(let i=0;i<2;i++){note(S,v,t,.07,[f,f*.97],.5);t+=.11}for(let i=0;i<7+r()*6;i++){note(S,v,t,.040,[f*.80,f*.62],.5,'sine',.005);t+=.058}return t-t0},
-  jay(S,v,t,r){const t0=t;for(let i=0;i<1+Math.floor(r()*2);i++){hiss(S,v,t,.42,2300,1750,1.8,2.2);note(S,v,t,.42,[1500,1700,1300],.18,'sawtooth',.02,190,88);t+=.62}return t-t0},
-  goose(S,v,t,r){const t0=t;for(let i=0;i<2+r()*4;i++){const f=420+r()*160,d=.13+r()*.09;for(const[k,a]of[[1,.45],[2.02,.40],[3.05,.22]])note(S,v,t,d,[f*k*.85,f*k*1.22,f*k],a,'triangle',.015,16,70);t+=d+.08+r()*.3}return t-t0},
-  swift(S,v,t,r){const d=.5+r()*.6,q=[],f=5600+r()*900;for(let j=0;j<=50;j++)q.push(f*(1+.05*Math.sin(j*1.7))*(1-.12*j/50));note(S,v,t,d,q,.5,'triangle',.10,260,34);return d},
-  starling(S,v,t,r){const t0=t;for(let i=0;i<10+r()*14;i++){const k=r();if(k<.3)note(S,v,t,.28,[3200+r()*900,1700+r()*500],.30);else{const f=2200+r()*4300;note(S,v,t,.04,[f,f*(.6+r()*.8)],.28)}t+=.05+r()*.13}return t-t0},
-  grasshopper(S,v,t,r){const d=1.2+r()*1.4;for(let i=0;i<d/.062;i++)hiss(S,v,t+i*.062,.042,8300,7900,3,.55*Math.min(1,i/8));return d},
-  frog(S,v,t,r){const t0=t;for(let i=0;i<3+r()*5;i++){const f=330+r()*60;note(S,v,t,.28,[f,f*1.04,f],.6,'sawtooth',.05,60,34);t+=.45+r()*.35}return t-t0},
-  owlscreech(S,v,t){hiss(S,v,t,1.3,2500,3100,2.2,1.6);note(S,v,t,1.3,[1900,2300,2200],.10,'sawtooth',.2,420,46);return 1.3},
-};
-// Calls a minute at a moment, for the time of year, the light and the weather
-function chorus(t){const d=doy(t),sun=sunAlt(t),rising=sunAlt(t+6e5)>sun,w=Sc.L.w,E=Sc.eco,fair=clamp(1.15-w.wet*1.3)*clamp(1.35-w.wind*1.1)*(Sc.snow?.35:1),day=ss(-2,6,sun),o={};
-  const spring=inS(d,18,112,158,192),dawn=rising?ss(-9,-3,sun)*(1-ss(4,15,sun)):.45*ss(-7,-3,sun)*(1-ss(2,9,sun)),full=(dawn*1.0+day*.17)*fair,ring=k=>k*full;
-  const autumn=ss(238,262,d)+(1-ss(10,40,d));o.robin=ring(9*spring)+1.5*fair*(day*.35+dawn)*Math.min(1,autumn)+(sun>-6&&sun<0?.8*fair:0);
-  o.blackbird=ring(9*inS(d,45,95,175,198));o.thrush=ring(4.5*inS(d,5,60,160,190));o.wren=ring(6*inS(d,30,90,185,210))*E.small+.15*day*fair;o.greattit=ring(6*inS(d,14,48,135,160));o.chiffchaff=ring(5*inS(d,76,90,170,196))+.3*day*fair*inS(d,76,90,240,262);
-  o.skylark=(1.5*day+1.0*dawn)*fair*inS(d,35,80,175,200)*(w.wet<.1?1:0)*[1,.8,.9][Sc.field.use];o.woodpigeon=.9*fair*(day+dawn)*inS(d,50,85,260,290);o.cuckoo=.35*fair*(day*.4+dawn)*inS(d,108,122,155,170);
-  o.rook=1.0*(day*.6+dawn)*(1-.4*w.wet)+(sun<4&&sun>-5?1.2:0);o.bluetit=(Sc.s.a>4?1.6:.5)*fair*day;o.starling=.35*fair*day;
-  o.tawny=.55*clamp(1.2-w.wind)*(1-w.wet)*ss(-5,-9,sun)*(.35+.65*inS(d,235,280,365,366)+.4*(1-ss(40,80,d)));o.grasshopper=11*day*clamp((w.temp-16)/7)*(w.wet<.05?1:0)*inS(d,170,195,245,268);
-  o.frog=Sc.water.fill>.3?(Sc.water.pond?5:1.4)*inS(d,48,58,85,98)*(sun<3?1:.25)*(w.temp>4?1:0):0;
-  for(const g of present(t)){if(g.k==='geese')o.goose=60;if(g.k==='swifts')o.swift=14;if(g.k==='jay')o.jay=3;if(g.k==='rooks')o.rook=(o.rook||0)+7;if(g.k==='starlings')o.starling=40;if(g.k==='tits')o.bluetit=9;if(g.k==='robin')o.near=true;if(g.k==='owl')o.owlscreech=.5}
-  return o}
-const nearBirds={grasshopper:.12,robin:.35,frog:.25,wren:.4};
-function soundStep(S,t,now,dt,r){const w=Sc.L.w,set=(p,v)=>p.setTargetAtTime(v,now,.9),gu=.55+.9*noise(now/3.7,61)*noise(now/11,62)*2;const wi=Math.pow(w.wind,1.35);
-  set(S.wind.g,.012+wi*.55*gu);set(S.wind.f.frequency,240+520*wi*gu);set(S.gust.g,wi*.16*gu*gu);const lf=Sc.lf||0,big=ss(1,12,Sc.H);set(S.leaf.g,wi*gu*(.010+.055*lf*big+.012*ss(.4,1.2,Sc.s.gh)));set(S.leaf.f.frequency,2300+900*gu);
-  const wet=Sc.falls?0:w.wet>.08?w.wet:0;set(S.rain.g,wet*.085);set(S.drip.g,wet*.05*(.7+.6*lf*big));
-  const c=chorus(t);for(const k in SONG){let m=c[k]||0;if(k==='robin'&&c.near)m+=5;if(S.ac.currentTime<(S.busy?.[k]||0)||r()>m*dt/60)continue;const near=k==='robin'&&c.near&&r()<.7,far=near?.02:clamp((nearBirds[k]??.5)+(r()-.4)*.75,.05,1),v=voice(S,far,near?.1:(r()*2-1)*.9);const L=SONG[k](S,v,now+.05+r()*dt,r);(S.busy??={})[k]=now+(k==='goose'||k==='starling'||k==='robin'||k==='rook'?L*.25:L*.6);setTimeout(()=>{try{v.disconnect()}catch(e){}},(L+4)*1000)}}
-function soundLoop(){if(!soundOn||!SN)return;if(!document.hidden&&Sc)try{soundStep(SN,nowT(),AC.currentTime,1,Math.random)}catch(e){console.log(e)}setTimeout(soundLoop,1000)}
-const ear=document.getElementById('ear');
-async function toggleSound(){soundOn=!soundOn;ear.setAttribute('aria-pressed',soundOn);ear.classList.toggle('on',soundOn);try{if(soundOn){if(!AC){AC=new(self.AudioContext||self.webkitAudioContext)();SN=soundRig(AC)}await AC.resume();SN.out.gain.cancelScheduledValues(AC.currentTime);SN.out.gain.setTargetAtTime(.85,AC.currentTime,1.1);soundLoop()}else if(SN){SN.out.gain.setTargetAtTime(0,AC.currentTime,.35);setTimeout(()=>{if(!soundOn)AC.suspend()},1800)}}catch(e){soundOn=false;ear.classList.remove('on');ear.setAttribute('aria-pressed',false)}}
-ear.addEventListener('click',toggleSound);document.addEventListener('visibilitychange',()=>{if(AC&&soundOn)document.hidden?AC.suspend():AC.resume()});
-
 // ---------- Running ----------
 // While you turn, you see a quick version. When you stop, samples pile up until the picture settles, then the
 // graphics card rests. Every so often a fresh exposure is made behind the scenes and faded in.
@@ -1515,9 +1453,9 @@ cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];con
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='4fd62d32508c';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='5e5b39cfe213';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
-self.oak3={Blow,newFlight,setOff,stepLeaf,blowStep,SONG,soundRig,soundStep,chorus,voice,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
+self.oak3={Blow,newFlight,setOff,stepLeaf,blowStep,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
 if(!self.__still){fresh=()=>{if(fixed===null||fixed<=Date.now())due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
