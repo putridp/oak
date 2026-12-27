@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><title>The long acorn</title>
-<meta name="claude:search" content="A photographic 3D view of an oak growing in a field in real time, planted as an acorn on Christmas evening 2026. The sun, moon, stars and planets are where they really are, and the weather can follow real reports. Drag or use the arrow keys to walk around the tree. How it will grow is not decided in advance. An ambient, generative landscape with no other controls.">
+<meta name="claude:search" content="A photographic 3D view of an oak growing in a field in real time, planted as an acorn on Christmas evening 2026. The sun, moon, stars and planets are where they really are, and the weather can follow real reports. Drag or use the arrow keys to walk around the tree. How it will grow is not decided in advance. An ambient, generative landscape. A note on the page explains it.">
 <!-- One file. The sky and light are worked out from the clock. How the oak grows is not decided in
      advance: see Fate, below. Once a season has passed, every copy of this page that can reach drand shows the same oak. Drawn with WebGL 2 as a long photographic exposure: many slightly different
      samples (light direction, lens position, pixel position) averaged until the picture settles.
@@ -18,14 +18,49 @@
 html,body{height:100%;margin:0;background:#0b0e14;overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}
 #view:active{cursor:grabbing}
-#cap{position:fixed;left:max(18px,2.2vw);bottom:max(14px,2.2vh);margin:0;color:#fff;font:400 15px/1.35 "Alegreya Sans","Gill Sans",sans-serif;text-shadow:0 0 6px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.6);pointer-events:none}
-#cap{transition:opacity .4s}
-.quiet #cap{opacity:0;transition:opacity 3s}
+#foot{position:fixed;left:max(18px,2.2vw);right:18px;bottom:max(6px,calc(2.2vh - 8px));color:#fff;font:400 15px/1.35 "Alegreya Sans","Gill Sans",sans-serif;text-shadow:0 0 6px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.6);pointer-events:none;transition:opacity .4s}
+#cap{margin:0}
+.quiet #foot:not(:focus-within){opacity:0;transition:opacity 3s}
+#more{pointer-events:auto;margin:0 0 0 -8px;padding:8px;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.quiet #more:not(:focus){pointer-events:none}
+#about{box-sizing:border-box;width:min(36rem,calc(100vw - 28px));max-height:min(44rem,calc(100dvh - 28px));padding:0 26px 22px;overflow:auto;overscroll-behavior:contain;border:0;border-radius:6px;background:#f4f1e6;color:#25291f;font:400 18px/1.45 "Alegreya Sans","Gill Sans",sans-serif;font-synthesis:none}
+#about::backdrop{background:rgba(8,11,16,.5)}
+#about header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;margin:0 -26px;padding:14px 14px 8px 26px;background:#f4f1e6}
+#about h2{margin:0;font-size:28px;font-weight:400;line-height:1.2}
+#about h3{margin:22px 0 4px;font-size:21px;font-weight:400;color:#48602c}
+#about p{margin:0 0 10px}
+#about a{color:#38551c;text-underline-offset:2px}
+#about .small{font-size:16px}
+#shut{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:4px;background:none;color:#38551c;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#more:focus-visible,#shut:focus-visible,#about a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 .quiet #view{outline-color:transparent}
 </style></head><body>
 <canvas id="view" tabindex="0" role="img" aria-label="An oak growing in a field, in real time. Drag or use the arrow keys to walk around it, look down at the ground or up at the sky. Pinch or scroll to zoom, and double click to go back."></canvas>
-<p id="cap">Growing…</p>
-<noscript><style>#cap{display:none}</style><p style="color:#fff;padding:2em">This page draws an oak and needs JavaScript.</p></noscript>
+<div id="foot"><p id="cap">Growing…</p><button id="more" type="button" aria-haspopup="dialog">About and credits</button></div>
+<dialog id="about" aria-labelledby="about-t">
+<header><h2 id="about-t">The long acorn</h2><button id="shut" type="button" autofocus>Close</button></header>
+<p>This is an oak growing in real time. It was planted as an acorn at 18:18 on Christmas Day 2026, and it grows no faster than a real one would. The first shoot is due in spring 2027. A full-sized tree will take a lifetime, and it could stand for centuries after that.</p>
+<h3>Moving around</h3>
+<p>Drag to walk around the tree, or to look up at the sky and down at the ground. Pinch or scroll to zoom. Double tap or double click to go back.</p>
+<h3>What is real</h3>
+<p>The field is imaginary, but it has a real place on the map, in the Cambridgeshire Fens. The sun, moon, planets and stars are where they would be there at this moment, and the weather follows real reports. If the reports cannot be reached, the page imagines the weather instead.</p>
+<h3>What nobody knows yet</h3>
+<p>The shape of the oak has not been decided. Five times a year it takes a random number from a public source, and that settles how it grows next. Everyone sees the same tree, and nobody can look ahead, including whoever made it.</p>
+<p>Chance also decides which animals visit, and whether the field is grazed, mown or left to itself. Hard winters, wet springs and good acorn years all have effects that carry on into later years. Only the oak is protected. Nothing in the field can kill it.</p>
+<h3>Looking at another day</h3>
+<p>Add a date to the end of the address, such as <a href="#2060-06-20">#2060-06-20</a>. A day that has passed shows what happened. A day still to come shows one possible oak, and a different one each time. Remove the date to return to now.</p>
+<h3>Credits</h3>
+<p class="small"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> and adapted to draw the scene.<br>
+Random numbers: <a href="https://drand.love/" target="_blank" rel="noopener">drand</a> and the League of Entropy.<br>
+Sky: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> by Don Cross (MIT).<br>
+Stars: <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD 3-Clause).<br>
+Lettering: Alegreya Sans by Juan Pablo del Peral (SIL Open Font License).</p>
+<p class="small">The code, and the daily record of the oak's numbers and weather, are <a href="https://github.com/putridp/oak" target="_blank" rel="noopener">on GitHub</a>.</p>
+</dialog>
+<script>// The note opens from the caption, and works even if the picture cannot be drawn
+(()=>{const a=document.getElementById('about');document.getElementById('more').onclick=()=>{a.showModal();a.scrollTop=0};document.getElementById('shut').onclick=()=>a.close();
+a.addEventListener('click',e=>{if(e.target===a){const r=a.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)a.close()}else if(e.target.closest('a[href^="#"]'))a.close()})})()</script>
+<noscript><style>#foot{display:none}</style><p style="color:#fff;padding:2em">This page draws an oak and needs JavaScript.</p></noscript>
 <script>/*
  MIT
 
@@ -1549,7 +1584,7 @@ let fixed=null; // a date in the address, such as #2090-06-20 or #2090-06-20-183
 function readHash(){const m=/^#(\d{4})(?:-(\d\d)-(\d\d))?(?:-(\d\d)(\d\d))?$/.exec(location.hash);if(!m){fixed=null;return}const t=Date.UTC(+m[1],m[2]?m[2]-1:5,m[3]?+m[3]:21,m[4]?+m[4]:16,m[5]?+m[5]:0);fixed=t>=PLANTED-DAY&&+m[1]<2900?t:null;self.__ws=fixed>Date.now()?LUCK%99991:undefined}
 readHash();const nowT=()=>fixed??Date.now();
 const say=m=>m<1?`${Math.round(m*100)} cm tall`:`${m<10?m.toFixed(1):Math.round(m)} m tall`;
-function caption(){const t=Sc.t,n=dayIx(t)+1,y=(t-PLANTED)/YEAR;cap.textContent=`${t>Date.now()+DAY?'One possible ':''}${DF.format(t)}, ${TF.format(t)}. ${y<2?'Day '+n:'Year '+(Math.floor(y)+1)}, ${Sc.H>0.004?say(Sc.H):'still below ground'}.${t>=Date.UTC(ERA0,10,2)?` The field is ${USES[Sc.field.use]}.`:''}${(()=>{const g=fixed===null&&lately(t);return g?` ${g.say}${dayNo(g.a)<dayNo(t)?' yesterday':''} at ${TF.format(g.a)}.`:''})()}${t<=Date.now()+DAY&&Sc.life.fur.some(k=>k.feather===-1)?' Sheep are in the field.':''}${realWx(t)?' Weather: Open-Meteo.':''}${fixed===null?behind():''}${oakM&&oakM.unsure?' Offline, so its recent growth is a guess.':''}`}
+function caption(){const t=Sc.t,n=dayIx(t)+1,y=(t-PLANTED)/YEAR;cap.textContent=`${t>Date.now()+DAY?'One possible ':''}${DF.format(t)}, ${TF.format(t)}. ${y<2?'Day '+n:'Year '+(Math.floor(y)+1)}, ${Sc.H>0.004?say(Sc.H):'still below ground'}.${t>=Date.UTC(ERA0,10,2)?` The field is ${USES[Sc.field.use]}.`:''}${(()=>{const g=fixed===null&&lately(t);return g?` ${g.say}${dayNo(g.a)<dayNo(t)?' yesterday':''} at ${TF.format(g.a)}.`:''})()}${t<=Date.now()+DAY&&Sc.life.fur.some(k=>k.feather===-1)?' Sheep are in the field.':''}${fixed===null?behind():''}${oakM&&oakM.unsure?' Offline, so its recent growth is a guess.':''}`}
 let full=null,quick=null,slot=0,n=0,fade=1,last=0,moving=0,vk=0,vel=0,dirty=true,stale=false,ms=30,scale=1,doneAt=0;
 // The moving picture. Each step is [share of the full resolution, share of the detail]. It starts low on a phone, drops a step
 // as soon as frames come late, and tries a step up only after a long smooth run. A step up that failed is not tried again.
@@ -1618,7 +1653,7 @@ cv.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey){if(e.key==='+'||e.k
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='f492b1854462';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='c38129c33481';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
 self.oak3={P_,flockOf,LATER,allReady,get zoom(){return zoom},set zoom(v){zoom=zoomTo=v},Maps,mapStep,Blow,newFlight,setOff,stepLeaf,blowStep,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w,ease,zoom,maps:Maps.ready}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}

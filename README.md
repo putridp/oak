@@ -4,6 +4,8 @@ An oak, growing in real time since 18:18 UTC on 25 December 2026, at 52.5° N, 0
 
 See it at https://putridp.github.io/oak/
 
+It grows no faster than a real oak, under the real sky and weather of its place, and nobody knows in advance what shape it will take. "About and credits", at the bottom of the page, explains it in plain words.
+
 Drag to turn, pinch or scroll to zoom, and double tap or double click to go back.
 
 ## Looking back and forward
