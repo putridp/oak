@@ -29,6 +29,13 @@ Each year follows from the one before, using the same public numbers and the mea
 
 The soil keeps an account of its water, day by day over the last twenty months: rain and melted snow in, and what the sun and the grass take out. In a long dry spell the grass turns to straw, first on the higher ground and last in the furrows, and comes back a few weeks after good rain. Water the soil cannot hold goes down to a water table, which rises through the winter and falls over weeks. The hollow near the oak fills from the rain, the wet ground and the water table. It leaves mud as it shrinks, cracks when it dries, goes green in warm weather and freezes in real cold. None of this affects the oak's growth.
 
+Grass length is worked out in the same daily account, from warmth, light and water, less what withers, is grazed or is mown. Weeds follow from it:
+
+- **Creeping thistle** spreads in patches where sheep graze round it, and mowing wears it out. Its seed brings goldfinches.
+- **Dock** comes up in the mud the hollow leaves.
+- **Nettle** stands where the soil is rich, and dies back after frost.
+- **Ragwort** seeds into the gaps left by a dry summer, spends a year as a rosette, then flowers and dies. In some years cinnabar moth caterpillars strip it.
+
 ## The record
 
 A daily job (`.github/workflows/keep-the-record.yml`) saves these in the `record` folder:
