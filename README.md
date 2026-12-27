@@ -23,7 +23,11 @@ The rules of growth are in `index.html`. What they lack is chance. Five times a 
 
 ## One thing leads to another
 
-Each year follows from the one before, using the same public numbers and the measured winters. Voles feed owls, hard winters thin the small birds, a glut of acorns brings jays, and the acorns they forget come up as young oaks. One robin holds the field at a time, with its own small mark, until another takes over. A hollow near the oak fills with real rain and freezes in real cold. The oak itself is protected: nothing in the field can kill it.
+Each year follows from the one before, using the same public numbers and the measured winters. Voles feed owls, hard winters thin the small birds, a glut of acorns brings jays, and the acorns they forget come up as young oaks. One robin holds the field at a time, with its own small mark, until another takes over. The oak itself is protected: nothing in the field can kill it.
+
+## Wet and dry
+
+The soil keeps an account of its water, day by day over the last twenty months: rain and melted snow in, and what the sun and the grass take out. In a long dry spell the grass turns to straw, first on the higher ground and last in the furrows, and comes back a few weeks after good rain. Water the soil cannot hold goes down to a water table, which rises through the winter and falls over weeks. The hollow near the oak fills from the rain, the wet ground and the water table. It leaves mud as it shrinks, cracks when it dries, goes green in warm weather and freezes in real cold. None of this affects the oak's growth.
 
 ## The record
 

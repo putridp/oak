@@ -44,9 +44,10 @@ html,body{height:100%;margin:0;background:#0b0e14;overflow:hidden}
 <p>Drag to walk around the tree, or to look up at the sky and down at the ground. Pinch or scroll to zoom. Double tap or double click to go back.</p>
 <h3>What is real</h3>
 <p>The field is imaginary, but it has a real place on the map, in the Cambridgeshire Fens. The sun, moon, planets and stars are where they would be there at this moment, and the weather follows real reports. If the reports cannot be reached, the page imagines the weather instead.</p>
+<p>The soil keeps count of the rain. A long dry spell turns the grass to straw and empties the hollow near the oak, and its bed cracks. A wet winter fills it again.</p>
 <h3>What nobody knows yet</h3>
 <p>The shape of the oak has not been decided. Five times a year it takes a random number from a public source, and that settles how it grows next. Everyone sees the same tree, and nobody can look ahead, including whoever made it.</p>
-<p>Chance also decides which animals visit, and whether the field is grazed, mown or left to itself. Hard winters, wet springs and good acorn years all have effects that carry on into later years. Only the oak is protected. Nothing in the field can kill it.</p>
+<p>Chance also decides which animals visit, and whether the field is grazed, mown or left to itself. Hard winters and good acorn years have effects that carry on into later years. Only the oak is protected. Nothing in the field can kill it.</p>
 <h3>Looking at another day</h3>
 <p>Add a date to the end of the address, such as <a href="#2060-06-20">#2060-06-20</a>. A day that has passed shows what happened. A day still to come shows one possible oak, and a different one each time. Remove the date to return to now.</p>
 <h3>Credits</h3>
@@ -696,23 +697,29 @@ void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;
   float sn=smoothstep(.45,.8,N.y)*uSnow;c=mix(c,vec3(.85),sn*.8);c=mix(c,vec3(.6),uFrost*.35);
   vec3 r=lit(c,N,vP,X,mix(uVein>0.?.46:.66,.36,uWet),.035*(1.-uDead*.7),tr,ao,aS);o=vec4(air(r,vP),1);}`;
 
-const VS_GRASS=COMMON+`const mat2 T1=mat2(.878,.479,-.479,.878),T2=mat2(.423,.906,-.906,.423),T3=mat2(-.602,.799,-.799,-.602);in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth,uSprout;uniform vec2 uShade;uniform vec4 uWat;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
+// How dry the land is. uLand: how brown the grass is, how damp the top of the soil, cracks, and how wet the bed of the hollow.
+// uBed: height of the line the water last stood at, and how much mud it left. Grass on thin, high ground goes first, and the
+// furrows and the hollow last.
+const SOIL=`uniform vec4 uLand;uniform vec2 uBed;
+float parchAt(vec2 p){if(uLand.x<.02)return 0.;float r=length(p),q=.55*vn(p*.21+11.)+.30*vn(p*.83+3.)+.15*vn(p*3.3+7.);q+=.26*(.5-.5*sin((.93*p.x+.37*p.y)*.74+1.3*sin(.021*(.93*p.y-.37*p.x))))*smoothstep(4.,14.,r)*smoothstep(190.,120.,r);vec2 h=p-vec2(4.25,7.36);q+=.55*exp(-dot(h,h)/5.);return smoothstep(q*.8-.06,q*.8+.30,uLand.x);}
+`;
+const VS_GRASS=COMMON+SOIL+`const mat2 T1=mat2(.878,.479,-.479,.878),T2=mat2(.423,.906,-.906,.423),T3=mat2(-.602,.799,-.799,-.602);in vec4 aB;in vec3 aR;in vec4 iT;uniform float uH,uBare,uSnowV,uWidth,uSprout;uniform vec2 uShade;uniform vec4 uWat;uniform vec4 uBand;uniform vec3 uCamP;uniform vec2 uWind;out vec3 vP,vN;out vec4 vC;
 void main(){float ca=cos(iT.w),sa=sin(iT.w);vec2 b=mat2(ca,-sa,sa,ca)*(aB.xy*iT.z)+iT.xy;float r=length(b);
-  float tus=vn(T2*b*4.7+2.);float patchy=(.42+.9*vn(T3*b*1.3)*vn(T1*b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(T2*b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(T3*b*9.)-.5));keep=max(keep,uSprout*(.35+1.1*vn(T1*b*21.)));if(uWat.w>-.5){float un=uWat.y-ground(b);if(un>-.02&&length(b-uWat.xz)<5.)keep*=mix(1.,smoothstep(.10,-.01,un),.35+.65*uWat.w);}keep*=1.-uShade.x*(1.-smoothstep(uShade.y*.3,uShade.y,r))*(.6+.7*vn(T2*b*.8));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV);
+  float tus=vn(T2*b*4.7+2.);float patchy=(.42+.9*vn(T3*b*1.3)*vn(T1*b*.31+5.))*(.7+.75*tus*tus)+.22*smoothstep(.72,.9,vn(T2*b*2.1+8.));float keep=smoothstep(uBare*.35,uBare,r+.12*uBare*(vn(T3*b*9.)-.5));keep=max(keep,uSprout*(.35+1.1*vn(T1*b*21.)));if(uWat.w>-.5){float un=uWat.y-ground(b);if(un>-.02&&length(b-uWat.xz)<5.)keep*=mix(1.,smoothstep(.10,-.01,un),.35+.65*uWat.w);}if(uBed.y>.01&&length(b-vec2(4.25,7.36))<4.5)keep*=1.-uBed.y*.96*smoothstep(-.012,.03,uBed.x-ground(b)+.03*(vn(b*7.)-.5));keep*=1.-uShade.x*(1.-smoothstep(uShade.y*.3,uShade.y,r))*(.6+.7*vn(T2*b*.8));float h=uH*patchy*(.45+.9*aR.x)*mix(.18,1.,keep)*(1.-.45*uSnowV)*(1.-.34*parchAt(b));
   if(keep<.02||h21(b*57.3)>keep*1.6)h=0.;
   if(uBand.w>0.){float cd=length(b-uCamP.xz),q=h21(b*91.7+iT.w);if(length(vec3(b.x-uCamP.x,uCamP.y-ground(b)-h*.5,b.y-uCamP.z))<.26+h*.4)h=0.;if(q<smoothstep(uBand.z,uBand.w,cd)||q>smoothstep(uBand.x,uBand.y,cd)+.0001)h=0.;}
   float an=aR.y*6.2831+iT.w+2.2*vn(T1*b*3.3),t=aB.z;vec2 d=vec2(cos(an),sin(an));float bend=(.25+1.1*aR.z*aR.z)*h;vec2 wind=uWind*h*(.75+.5*vn(T2*b*.7));
   float w=uWidth*(.6+.8*aR.x)*(1.-t*t*.92);vec2 sd=vec2(-d.y,d.x);
   vec3 p=vec3(b.x,ground(b),b.y);p.xz+=d*bend*t*t+wind*t*t+sd*aB.w*w;p.y+=h*t*(1.-.32*aR.z*aR.z*t)-.004;
   vec3 up=normalize(vec3(-d.x*bend*2.*t,h+.001,-d.y*bend*2.*t).xyz*vec3(-1,1,-1)),s3=vec3(sd.x,0,sd.y);vN=normalize(cross(s3,up)+s3*aB.w*.55);vP=p;vC=vec4(t,aR.x,vn(T3*b*.6),h21(b*31.));gl_Position=h==0.?vec4(2,2,2,1):uVP*vec4(p,1);}`;
-const FS_GRASS=COMMON+LIGHT+`in vec3 vP,vN;in vec4 vC;out vec4 o;uniform vec3 uG0,uG1;uniform float uDeadG;
+const FS_GRASS=COMMON+LIGHT+SOIL+`in vec3 vP,vN;in vec4 vC;out vec4 o;uniform vec3 uG0,uG1;uniform float uDeadG;
 void main(){vec3 X=normalize(uEye-vP),N=normalize(vN);if(dot(N,X)<0.)N=-N;N=normalize(mix(N,vec3(0,1,0),.35));
-  vec3 c=mix(uG0,uG1,clamp(vC.z*.8+vC.y*.35,0.,1.));c*=mix(vec3(.72,.86,.95),vec3(1.22,1.1,.75),h21(vec2(vC.w,vC.y)));c=mix(c,c*vec3(.8,1.02,1.12),smoothstep(.4,.7,vn(mat2(.819,.574,-.574,.819)*vP.xz*.83)));float dead=step(1.-uDeadG*(.5+vn(mat2(.31,.951,-.951,.31)*vP.xz*2.3)),vC.w);c=mix(c,vec3(.33,.26,.14),dead*.85);c*=mix(.45,1.15,vC.x);
-  vec3 tr=c*vec3(1.1,1.25,.5)*(1.-dead*.6);float fr=uFrost*smoothstep(.15,.9,vC.x);c=mix(c,vec3(.62,.66,.7),fr*.75);c=mix(c,vec3(.88,.91,.95),uSnow*smoothstep(.35,1.,vC.x)*.55);
+  vec3 c=mix(uG0,uG1,clamp(vC.z*.8+vC.y*.35,0.,1.));c*=mix(vec3(.72,.86,.95),vec3(1.22,1.1,.75),h21(vec2(vC.w,vC.y)));c=mix(c,c*vec3(.8,1.02,1.12),smoothstep(.4,.7,vn(mat2(.819,.574,-.574,.819)*vP.xz*.83)));float dead=step(1.-uDeadG*(.5+vn(mat2(.31,.951,-.951,.31)*vP.xz*2.3)),vC.w);c=mix(c,vec3(.33,.26,.14),dead*.85);float pa=parchAt(vP.xz);pa*=mix(.72,1.,step(.16,vC.w));c=mix(c,mix(vec3(.265,.212,.098),vec3(.46,.385,.205),vC.y),pa*.9);c*=mix(.45,1.15,vC.x);
+  vec3 tr=c*mix(vec3(1.1,1.25,.5),vec3(.62,.55,.32),max(dead*.6,pa));float fr=uFrost*smoothstep(.15,.9,vC.x);c=mix(c,vec3(.62,.66,.7),fr*.75);c=mix(c,vec3(.88,.91,.95),uSnow*smoothstep(.35,1.,vC.x)*.55);
   float ao=mix(.42,1.,pow(vC.x,.6));vec3 r=lit(c,N,vP,X,mix(.55,.35,uWet),.035,tr,ao,mix(.35,1.,vC.x));o=vec4(air(r,vP),1);}`;
 
 const VS_GROUND=COMMON+`in vec2 aP;out vec3 vP;void main(){vec3 p=vec3(aP.x,ground(aP),aP.y);vP=p;gl_Position=uVP*vec4(p,1);}`;
-const FS_GROUND=COMMON+LIGHT+`in vec3 vP;out vec4 o;uniform vec3 uG0,uG1;uniform float uBare,uLitter,uGrassR,uSprout;uniform vec2 uShade;uniform vec4 uWat;uniform vec3 uLit;uniform vec4 uPr[40];uniform int uPrN;
+const FS_GROUND=COMMON+LIGHT+SOIL+`in vec3 vP;out vec4 o;uniform vec3 uG0,uG1;uniform float uBare,uLitter,uGrassR,uSprout;uniform vec2 uShade;uniform vec4 uWat;uniform vec3 uLit;uniform vec4 uPr[40];uniform int uPrN;
 const mat2 R1=mat2(.8253,.5647,-.5647,.8253),R2=mat2(.3624,-.9320,.9320,.3624);
 float dome(vec3 v,float k){float r=.22+.42*v.z*v.z;return v.z<k?0.:sqrt(max(0.,1.-v.x*v.x/(r*r)))*r;}
 // Tilth: clods, crumbs and grains, each size laid at its own angle
@@ -731,7 +738,7 @@ void main(){vec2 p=vP.xz;float r=length(p),d=length(uEye-vP),e=max(.002,d*.0009)
   float lod=clamp(1.25-d/7.,0.,1.),cav=1.,sn=smoothstep(0.,.35,uSnow-.35+.5*n1)*(r>380.?1.-.8*smoothstep(.2,.6,woods(p)):1.);
   if(lod>0.&&sn<.99){float g=max(.0007,d*.0006),a=tilth(p,lod),b=tilth(p+vec2(g,0),lod),c=tilth(p+vec2(0,g),lod);float k=lod*mix(.35,1.,soilK)*(1.-sn);N=normalize(N-vec3(b-a,0,c-a)/g*k*.85);cav=mix(1.,smoothstep(-.001,.011,a),.75*k);soil*=.62+.75*smoothstep(0.,.016,a);
     float st=step(.965,h21(floor(p*61.)+.5));soil=mix(soil,vec3(.34,.31,.26)*(.6+.6*n2),st*smoothstep(.5,.3,length(fract(p*61.)-.5))*.8);}
-  vec3 grass=mix(uG0,uG1,clamp(.25+fbm(p*.6)*.9,0.,1.))*.8;grass*=.75+.5*fbm(p*vec2(2.3,2.1)+3.);
+  soil*=mix(1.25,.84,uLand.y);vec3 grass=mix(uG0,uG1,clamp(.25+fbm(p*.6)*.9,0.,1.))*.8;float pa=parchAt(p);grass=mix(grass,mix(vec3(.235,.190,.092),vec3(.38,.315,.170),vn(p*1.7)),pa*.9);grass*=.75+.5*fbm(p*vec2(2.3,2.1)+3.);
   float far=smoothstep(150.,260.,r);vec2 fc=floor((p+vec2(fbm(p*.004)*90.))/vec2(210.,160.));float fh=h21(fc+11.);vec3 crop=fh<.3?vec3(.14,.10,.065):fh<.55?vec3(.30,.25,.13):fh<.8?uG1*.6:uG0*.7;grass=mix(grass,crop*(.85+.3*fbm(p*.05)),far*.8);vec2 fe=abs(fract((p+vec2(fbm(p*.004)*90.))/vec2(210.,160.))-.5)*vec2(210.,160.);float hd=max(smoothstep(4.5,2.5,105.-fe.x),smoothstep(4.5,2.5,80.-fe.y))*smoothstep(.3,.5,vn(p*.03+7.)+.25);grass=mix(grass,vec3(.055,.05,.035)+uG0*.12,hd*far);
   if(wd>0.){float aw=atan(p.x,-p.y)*r;vec2 tq=vec2(aw*.085+r*.013,vP.y*.21);grass=mix(grass,uLit.x>9.?uG0:mix(vec3(.050,.046,.034),uG0*.55,clamp((uG0.y-uG0.x-.017)*28.,0.,1.))*(.45+.65*vn(tq)*(.6+.8*vn(tq*3.1))),smoothstep(.2,.6,wd));}
   vec3 under=soil*vec3(1.1,1.05,.8);
@@ -740,6 +747,8 @@ void main(){vec2 p=vP.xz;float r=length(p),d=length(uEye-vP),e=max(.002,d*.0009)
   vec3 c=mix(mix(under,grass,(smoothstep(2.5,13.,d)*.85+.12)*(1.-uShade.x*(1.-smoothstep(uShade.y*.3,uShade.y,r))*.8)),soil,soilK);
   float lt=uLitter*smoothstep(.48,.6,vn(p*17.)*.6+vn(p*41.+3.)*.4);c=mix(c,uLit*(.5+.9*vn(p*23.)),lt);
   if(uWat.w>-.5&&length(p-uWat.xz)<6.){float un=uWat.y-vP.y;c=mix(c,vec3(.040,.032,.020)*(.7+.6*n2),smoothstep(-.05,.06,un)*(.45+.5*uWat.w));c*=mix(1.,.55,smoothstep(-.07,-.01,un));}
+  float bd=0.;if(uBed.y>.01&&length(p-vec2(4.25,7.36))<4.5){bd=uBed.y*smoothstep(-.012,.03,uBed.x-vP.y+.03*(vn(p*7.)-.5));c=mix(c,mix(vec3(.185,.155,.112),vec3(.046,.037,.024),uLand.w)*(.72+.56*n2),bd*.93);}
+  if(d<16.){float cr=max(bd,.55*soilK)*uLand.z;if(cr>.02){vec2 w=p+.03*vec2(vn(p*9.),vn(p*9.+5.));float a=vor(w*6.3).y,b=vor(w*15.+3.).y,m=max(1.-smoothstep(.02,.02+.085*cr,a),.7*(1.-smoothstep(.02,.02+.07*cr,b)))*smoothstep(.02,.3,cr)*smoothstep(16.,9.,d);c*=1.-.82*m;cav*=1.-.6*m;}}
   c*=mix(1.,.5,uWet*.6);float fr=uFrost*(.25+.75*n2)*mix(.6,1.,cav)*(1.-bare*.25);c=mix(c,vec3(.5,.54,.58),fr*.7);
   if(sn>0.&&d<14.){float g=max(.0015,d*.0007);float a=vn(p*31.)*.004+vn(p*120.)*.0009,b=vn((p+vec2(g,0))*31.)*.004+vn((p+vec2(g,0))*120.)*.0009,q=vn((p+vec2(0,g))*31.)*.004+vn((p+vec2(0,g))*120.)*.0009;N=normalize(N-vec3(b-a,0,q-a)/g*sn*.8);}
   c=mix(c,vec3(.87,.9,.94),sn);
@@ -858,13 +867,14 @@ const FS_FALL=COMMON+LIGHT+`in vec3 vP;in vec3 vQ;out vec4 o;uniform float uKind
 
 // ---------- Standing water ----------
 const VS_WATER=COMMON+`in vec2 aB;uniform vec4 uWat;out vec3 vP;void main(){vec3 p=vec3(aB.x+uWat.x,uWat.y,aB.y+uWat.z);vP=p;gl_Position=uVP*vec4(p,1);}`;
-const FS_WATER=COMMON+LIGHT+`in vec3 vP;out vec4 o;uniform float uIce;uniform vec2 uWind;uniform vec4 uWat;
+const FS_WATER=COMMON+LIGHT+`in vec3 vP;out vec4 o;uniform float uIce;uniform vec2 uWind,uMurk;uniform vec4 uWat;
 void main(){float dp=vP.y-ground(vP.xz);if(dp<=0.)discard;vec3 X=normalize(uEye-vP);float ws=length(uWind);vec2 q=vP.xz;vec2 g=vec2(0);if(uIce<.98){vec2 w=normalize(uWind+1e-4);mat2 W=mat2(w.x,w.y,-w.y,w.x);for(int i=0;i<3;i++){float k=float(i),f=5.+k*9.;vec2 u=(q*W)*vec2(f,f*.45)+k*7.3;g+=(vec2(vn(u+vec2(.2,0)),vn(u+vec2(0,.2)))-vn(u))*(.55-.13*k);}g*=min(.55,ws*.9)*smoothstep(0.,.05,dp)*(1.-uIce);}
+  if(uWet>.02&&uIce<.5)g+=uWet*.06*(vec2(vn(q*110.),vn(q*110.+19.))-.5);
   float ck=0.;if(uIce>.02){vec3 v=vor(q*1.3+.3*vec2(vn(q*3.),vn(q*3.+9.)));ck=smoothstep(.035,.0,v.y)*.6+.5*smoothstep(.5,.8,vn(q*5.)*.6+vn(q*17.)*.4);g+=uIce*(vec2(vn(q*23.),vn(q*23.+5.))-.5)*.05;}
   vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=max(dot(N,X),0.),F=.02+.98*pow(1.-nv,5.);vec3 Rr=reflect(-X,N);Rr.y=abs(Rr.y);vec3 sky=skyTex(normalize(vec3(Rr.x,max(Rr.y,.03),Rr.z)));sky=mix(uBounce*.10+uAmb,sky,smoothstep(.03,.12,Rr.y+.03*(vn(vec2(atan(Rr.x,Rr.z)*26.,3.))-.5)));
   float sv=0.;for(int i=0;i<MS;i++)sv+=tap(uSunMap,uSunM[i],i,vP+vec3(0,.01,0),.002);sv/=float(MS);if(max(abs(vP.x),abs(vP.z))>uReg)sv=1.;
-  vec3 deep=(uBounce*.06+uSunE*max(uSunDir.y,0.)*sv*.012)*vec3(.62,.55,.34);vec3 c=mix(deep,sky,F);c+=uSunE*sv*pow(max(dot(Rr,uSunDir),0.),mix(1400.,90.,uIce))*mix(5.,.12,uIce);
-  float a=mix(1.-exp(-dp*16.),1.,F);
+  vec3 deep=(uBounce*.06+uSunE*max(uSunDir.y,0.)*sv*.012)*vec3(.62,.55,.34);vec3 day=uBounce*.32+uSunE*max(uSunDir.y,0.)*sv/3.1416;deep=mix(deep,day*vec3(.105,.078,.045),uMurk.x*.85);float al=uMurk.y*smoothstep(.74-.16*uMurk.y,.90-.10*uMurk.y,vn(q*2.9+4.)*.42+vn(q*11.)*.30+vn(q*47.)*.28+.34*smoothstep(.07,.0,dp))*(1.-uIce);vec3 c=mix(mix(deep,sky,F),day*vec3(.075,.098,.030)*(.7+.6*vn(q*130.)),al*.75);c+=uSunE*sv*pow(max(dot(Rr,uSunDir),0.),mix(1400.,90.,uIce))*mix(5.,.12,uIce);
+  float a=mix(1.-exp(-dp*mix(16.,60.,uMurk.x)),1.,F);a=max(a,al*.8);
   if(uIce>.02){vec3 ic=(uBounce*.32+uSunE*max(uSunDir.y,0.)*sv/3.1416)*mix(vec3(.20,.24,.26),vec3(.62,.67,.70),ck);ic=mix(ic,(uBounce*.32+uSunE*max(uSunDir.y,0.)*sv/3.1416)*vec3(.87,.9,.94),uSnow*smoothstep(.25,.6,vn(q*2.)+uSnow*.4));vec3 ir=mix(ic,sky,F*.8+.04);c=mix(c,ir,uIce);a=mix(a,.93,uIce);}
   a*=smoothstep(0.,.006,dp);o=vec4(air(c,vP),a);}`;
 
@@ -925,11 +935,13 @@ const popMemo={};
 function pop(k,n,m,r0,r1,spread){const key=[k,n,r1].join();if(popMemo[key])return popMemo[key];let kk=0;for(const c of k)kk=kk*31+c.charCodeAt(0)|0;const h=(i,j)=>hash(kk,i,j),o=[];for(let i=0;o.length<n&&i<n*6;i++){const g=Math.floor(i/m),R=r0+(r1-r0)*Math.pow(h(g,1),.75),A=h(g,2)*TAU;let x=Math.cos(A)*R,z=Math.sin(A)*R;if(m>1){const a=h(i,3)*TAU,q=spread*Math.sqrt(-Math.log(1-h(i,4)*.98))*.7;x+=Math.cos(a)*q;z+=Math.sin(a)*q}if(Math.hypot(x,z)<r0*.8)continue;o.push({x,z,id:i,u:h(i,5),v:h(i,6),w:h(i,7),a:h(i,8)*TAU})}return popMemo[key]=o}
 const landJS=(x,z)=>{const r=Math.hypot(x,z);if(r<3)return 0;const S=Math.sin,s=.75*S(.0213*x+.0131*z+1.1+.9*S(.0071*z-.0113*x))+.5*S(-.0171*x+.0397*z+2.3+.7*S(.0191*x+.4))+.28*S(.0617*x-.0283*z+.7+.8*S(.023*z))+.12*S(.131*x+.097*z+.9*S(.047*x-.031*z));let h=s*.85*ss(3,70,r);const hx=x-HOL.x,hz=z-HOL.z,hl=hx*hx+hz*hz;if(hl<30){const ha=Math.atan2(hz,hx);h-=HOL.deep*Math.exp(-hl/(3.4*(1+.28*S(ha*2+.7)+.12*S(ha*5+2))))}const q=.93*x+.37*z;return h+.10*S(q*.74+1.3*S(.021*(.93*z-.37*x)))*ss(4,14,r)*ss(-.35,.3,S(.019*x-.027*z+.6))*(1-ss(120,190,r))};
 let STICKTOP=[.18,.36,.057];
+// Shallow roots suffer in a drought. Knapweed, ox-eye daisies, clover and plantain reach deeper and stay green in it.
+const THIRSTY={daisy:1,daisyShut:1,buttercup:1,dandelion:1,cowslip:1};
 function lifeNow(t,Sc){
   const L=Sc.L,d=Sc.s.d,w=L.w,sun=L.k.sun.alt,cold=Sc.snow,use=Sc.field.use,yr=yearSeed(t),n=dayNo(t),out={},loose=[],E=Sc.eco,wat=Sc.water,near=Sc.dist()<16;
   const put=(k,q,s,o={})=>{if(s<=.03)return;const y=o.y||0,Q=o.q||lay(q.a,(q.v-.5)*(o.t??.3),(q.w-.5)*(o.t??.3));(out[k]=out[k]||{k,d:[],...o}).d.push(q.x,y,q.z,s,Q[0],Q[1],Q[2],Q[3],q.u,q.v)};
   const tall=(use===1&&doy(t)>185&&doy(t)<300?0:use===0?.4:1),shade=Sc.H>6?ss(1.2,.7,1)*1:1;const bare=cold>.5?0:1,open=sun>5&&w.wet<.12&&w.temp>4;
-  const grow=(k,n0,m,r0,r1,sp,S,o={})=>{const s0=inS(d,...S)*(o.tall?tall:1);if(s0<=.01||cold>.4)return;const y=.45+1.1*hash(yr,k.length*7+k.charCodeAt(1),5);for(const q of pop(k,n0,m,r0,r1,sp)){if(hash(yr,q.id,k.charCodeAt(0))>Math.min(1,(o.p??.75)*y))continue;const own=ss(q.u*.7,q.u*.7+.3,s0);put(o.as||k,q,own*(.75+.5*q.v),{sway:o.sway??1,vary:.35,mot:o.mot||60,...o})}};
+  const grow=(k,n0,m,r0,r1,sp,S,o={})=>{const s0=inS(d,...S)*(o.tall?tall:1)*(THIRSTY[k]?1-.75*Sc.land.brown:1);if(s0<=.01||cold>.4)return;const y=.45+1.1*hash(yr,k.length*7+k.charCodeAt(1),5);for(const q of pop(k,n0,m,r0,r1,sp)){if(hash(yr,q.id,k.charCodeAt(0))>Math.min(1,(o.p??.75)*y))continue;const own=ss(q.u*.7,q.u*.7+.3,s0);put(o.as||k,q,own*(.75+.5*q.v),{sway:o.sway??1,vary:.35,mot:o.mot||60,...o})}};
   if(self.__show){const K=self.__show,c=Math.ceil(Math.sqrt(K.length));K.forEach((k,i)=>put(k,{x:((i%c)-(c-1)/2)*(self.__gap||.12),z:((i/c|0)-(c-1)/2)*(self.__gap||.12),a:.5,u:.5,v:.5,w:.5},1,{y:.05,t:0,vary:0,mot:70}))}
   if(near&&!self.__show){
     // the ground itself
@@ -937,7 +949,7 @@ function lifeNow(t,Sc){
     // the first plants to take the bare earth
     for(const q of pop('settler',13,1,.075,.24,0))if(cold<.4)put(['clover','rosette','clover','plantain'][q.id%4],q,(.3+.25*q.v)*(q.id%4===1||q.id%4===3?.75:1.3)*ss(.12+q.u*.35,.3+q.u*.35,Sc.cover)*(1-ss(.04,.15,Sc.D)),{sway:.3,vary:.45,mot:80,t:.15});
     for(const q of pop('stone',34,3,.12,6,.5))if(cold<.6)put('stone'+q.id%3,q,.0035+.014*Math.pow(q.u,3),{vary:.8,mot:140,t:.7});
-    const wormy=inS(d,70,60,1,2)*0+(1-inS(d,95,130,262,290))*ss(-2,4,w.temp+3)*(cold?0:1);for(const q of pop('cast',74,3,.22,6.5,.55))if(q.w<wormy)put('cast',q,.65+.6*q.v,{vary:.5,mot:200,t:.2});
+    const wormy=inS(d,70,60,1,2)*0+(1-inS(d,95,130,262,290))*ss(-2,4,w.temp+3)*(cold?0:1)*ss(.3,.75,Sc.land.moist);for(const q of pop('cast',74,3,.22,6.5,.55))if(q.w<wormy)put('cast',q,.65+.6*q.v,{vary:.5,mot:200,t:.2});
     for(const q of pop('clover',760,42,.3,6.5,.42))if(cold<.4&&q.u>.4*clamp(E.hare-1))put('clover',q,(.55+.6*q.v)*lerp(.62,1,inS(d,85,130,280,330)),{sway:.4,vary:.5,mot:90});
     for(const q of pop('rosette',26,2,.35,6.5,.6))if(cold<.4)put('rosette',q,(.6+.6*q.v)*lerp(.7,1,inS(d,60,100,280,330)),{vary:.4,mot:70,t:.12});
     for(const q of pop('plantain',15,3,.4,6.5,.5))if(cold<.4)put('plantain',q,(.65+.5*q.v)*lerp(.6,1,inS(d,80,120,280,330)),{vary:.4,mot:70,t:.12});
@@ -949,7 +961,7 @@ function lifeNow(t,Sc){
     if(hash(yr,3)<.08)grow('poppy',5,3,.35,3.2,.5,[148,162,190,206],{p:1,tall:1});if(hash(yr,4)<.06)grow('beeorchid',1,1,1.2,2.4,0,[152,162,176,186],{p:9});
     const dd=(1-inS(d,95,125,235,262));for(const q of pop('dead',4,1,1.0,5.5,0))if(hash(winterSeed(t),q.id)<.8)put('dead',q,dd*(.7+.5*q.v),{sway:.35,vary:.3,mot:60,t:.35});
     // fungi like a wet autumn
-    const fw=yearSeed(t),fu=inS(d,255,275,318,336);if(!cold){for(const[k,c,h]of[['waxcap',4,.45],['mushroom',4,.5],['inkcap',2,.35]])if(hash(fw,k.length,k.charCodeAt(0))<h)for(const q of pop(k,c,2,.7,5.5,.4))if(hash(fw,q.id,k.length)<.75)put(k,q,fu*(.7+.6*q.v),{vary:.3,mot:80,t:.2})}
+    const fw=yearSeed(t),fu=inS(d,255,275,318,336)*ss(.15,.55,Sc.land.moist);if(!cold){for(const[k,c,h]of[['waxcap',4,.45],['mushroom',4,.5],['inkcap',2,.35]])if(hash(fw,k.length,k.charCodeAt(0))<h)for(const q of pop(k,c,2,.7,5.5,.4))if(hash(fw,q.id,k.length)<.75)put(k,q,fu*(.7+.6*q.v),{vary:.3,mot:80,t:.2})}
     // leaves come in on the wind and move on again
     const lv=ss(285,320,d)+(1-ss(20,95,d))*.8,own=Sc.s.a>3?Math.min(420,Sc.s.a*26):0,wk=Math.floor(t/DAY/(w.wind>.6?1:5));if(cold<.5){for(const[k,m]of[['oakleaf',7+own|0],['smallleaf',17]])for(const q of pop(k,m,1,.15,k==='oakleaf'&&own?Math.max(6,(oakM.R||1)*1.2):6.5,0))if(q.v<lv){const a=hash(wk,q.id,1)*TAU*(own?.1:1)+q.a,r=Math.hypot(q.x,q.z),key=k+q.id;if(Blow.held&&Blow.held.key===key&&Blow.held.wk===wk)continue;const mv=Blow.moved[key],at=mv&&mv.wk===wk?{x:mv.p[0],z:mv.p[2]}:{x:Math.cos(a)*r,z:Math.sin(a)*r};put(k,{...q,...at},.75+.5*q.w,{vary:.9,mot:110,t:.75,y:mv&&mv.wk===wk?mv.p[1]:.006+.012*q.u,q:mv&&mv.wk===wk?mv.q:undefined});loose.push({key,wk,k,d:out[k].d.slice(-10)})}}
     for(let j=0;j<5;j++){const s=daySeed(n-j);if(n-j<dayNo(PLANTED)+1)break;if(hash(s,41)<.035&&!cold){const a=hash(s,42)*TAU,r=.45+hash(s,43)*1.2;put('feather',{x:Math.cos(a)*r,z:Math.sin(a)*r,a:hash(s,44)*6.28,u:.5,v:.5,w:.5},1,{vary:.1,mot:60,y:.022,t:0})}}
@@ -1041,16 +1053,44 @@ function ecoYear(Y){const key=fateVer+'|'+climVer;if(!ecoRun||ecoRun.key!==key)e
 const ecoAt=t=>{const y=yearOf(t);return ecoYear(t>=turnTime(y,4)?y:y-1)};
 
 // ---------- The damp corner ----------
-// A shallow hollow 8 m from the oak. Rain fills it, warm days dry it, a cold spell puts ice on it.
+// A shallow hollow 8 m from the oak.
 const HOL={x:4.25,z:7.36,deep:.26};
-const waterMemo=new Map();let rmn=0;const rainMean=()=>{if(!rmn){for(let i=0;i<3000;i++)rmn+=Math.max(0,noise(i/3.1,5e3)-.42)/3000}return rmn};
-function water(t){const h=Math.floor(t/36e5),key=[h,fateVer,climVer,LIVE.at,REC.years.size].join();if(waterMemo.has(key))return waterMemo.get(key);if(waterMemo.size>50)waterMemo.clear();
-  const n=dayNo(t),yr=yearOf(t);let S=null,ice=0;
-  for(let k=n-75;k<=n;k++){const at=k*DAY+12*36e5,m=new Date(at).getUTCMonth(),y=yearOf(at),d0=k*DAY;let r=0,T=0,c=0;for(let q=0;q<24;q++){if(d0+q*36e5>t)break;const a=hourly('precipitation',d0+q*36e5),b=hourly('temperature_2m',d0+q*36e5);if(a===null||b===null)continue;r+=a;T+=b;c++}
-    if(c<12&&!(k===n&&c>0)){const cl=CLIM[y],f=cl&&cl.N&&cl.N[m]>=20;const u=noise(k/3.1,y*7+91);r=(f?cl.R[m]:MR[m])/30*Math.max(0,u-.42)/rainMean();T=(f?cl.T[m]:MT[m])+(noise(k/4.7,y*7+92)-.5)*7}else if(c)T/=c;
-    if(S===null)S=[60,56,48,38,30,24,20,20,24,34,48,58][m];const f=k===n?Math.max(1/24,(t-d0)/DAY):1;S=S*Math.exp(-f*(.022+.075*clamp(T/18,0,1.3)))+r;ice=clamp(ice*(T>1.5?.25:.9)+f*(T<0?-T*.16:-T*.1),0,1)}
-  const e=ecoAt(t),pond=e.drain?ss(0,3,t/YEAR-(Date.UTC(e.drain,0,1)/YEAR)):0;S+=pond*62;const fill=ss(30,95,S);
-  const o={fill,ice:fill>.02?ice:0,pond,level:HOL.deep*Math.pow(fill,.62)*1.02,S};waterMemo.set(key,o);return o}
+// The soil keeps an account of its water, a day at a time over the last twenty months: rain and melted snow in, and what the
+// sun and the grass take out. The daily demand is worked out from temperature and latitude (Oudin and others, 2005), and grass
+// slows down once half of what its roots can reach has gone (FAO paper 56). What the soil cannot hold goes down to the water
+// table, which rises through the winter and drains over weeks. The hollow fills from both, and seeps, dries and freezes.
+let rmn=0;const rainMean=()=>{if(!rmn){for(let i=0;i<3000;i++)rmn+=Math.max(0,noise(i/3.1,5e3)-.42)/3000}return rmn};
+const BRIM=225; // the depth at which the hollow spills over its lowest side, in millimetres
+const HOLDS=130; // millimetres of water within reach of the roots
+const demand=(()=>{const f=LAT*rad;return(k,T)=>{const j=(k%365.2425)/365.2425*TAU,q=.409*Math.sin(j-1.39),w=Math.acos(clamp(-Math.tan(f)*Math.tan(q),-1,1));return 37.6*(1+.033*Math.cos(j))*(w*Math.sin(f)*Math.sin(q)+Math.cos(f)*Math.cos(q)*Math.sin(w))/2.45*Math.max(0,T+5)/100}})();
+const dayMemo=new Map();let dayMemoKey='';
+// Rain in millimetres and mean temperature for a day: measured by the hour, else shared out from the measured month, else usual or imagined
+function dayWater(k,t){const key=[climVer,LIVE.at,REC.years.size,self.__ws,self.__rain].join();if(key!==dayMemoKey){dayMemo.clear();dayMemoKey=key}
+  const whole=(k+1)*DAY<=t;if(whole&&dayMemo.has(k))return dayMemo.get(k);const d0=k*DAY,at=d0+432e5,y=yearOf(at),m=new Date(at).getUTCMonth();let r=0,T=0,c=0,o=null;
+  if(LIVE.H&&d0+DAY>LIVE.t0||REC.wx[iso(d0)])for(let q=0;q<24;q++){if(d0+q*36e5>t)break;const a=hourly('precipitation',d0+q*36e5),b=hourly('temperature_2m',d0+q*36e5);if(a===null||b===null)continue;r+=a;T+=b;c++}
+  if(c>=12||c>0&&!whole)o=[r,T/c];
+  else{const f=whole?1:(t-d0)/DAY;if(d0>Date.now()){ // days to come: the same imagined weather as the sky, with long wet and dry spells
+      let w=0;T=0;for(let q=0;q<4;q++){const x=wx(d0+q*216e5+108e5,true);w+=x.wet/4;T+=x.temp/4}const sp=(noise(k/34+(self.__ws||0)*7.7,6101)*.65+noise(k/11+(self.__ws||0)*3.1,6102)*.35-.5)*2;o=[f*w*MR[m]/30/.0655*Math.exp(1.3*sp-.15),T-1.6*sp*inS(doy(at),110,150,240,280)]}
+    else{const cl=CLIM[y],g=cl&&cl.N&&cl.N[m]>=10&&typeof cl.T[m]==='number',mm=g?cl.R[m]/cl.N[m]:MR[m]/30;o=[f*mm*Math.max(0,noise(k/3.1,y*7+91)-.42)/rainMean(),(g?cl.T[m]:MT[m])+(noise(k/4.7,y*7+92)-.5)*7]}}
+  if(self.__rain)o=self.__rain(k,o);if(whole)dayMemo.set(k,o);return o}
+const soilMemo=new Map();
+function soil(t){const key=[Math.floor(t/36e5),fateVer,climVer,LIVE.at,REC.years.size,self.__ws,self.__rain].join();if(soilMemo.has(key))return soilMemo.get(key);if(soilMemo.size>50)soilMemo.clear();
+  const n=dayNo(t),e=ecoAt(t),drain=e.drain?Date.UTC(e.drain,0,1):0,m0=new Date((n-600)*DAY).getUTCMonth();
+  let lack=[5,3,5,20,45,75,100,105,90,60,30,12][m0],table=[70,75,60,40,20,8,3,2,3,8,25,50][m0],snow=0,top=6,h=0,bed=0,ice=0,line=0,mud=.3,crack=0,brown=0,vig=.4,silt=0,green=0;
+  for(let k=n-600;k<=n;k++){const f=k===n?Math.max(1/24,(t-k*DAY)/DAY):1,[rain,T]=dayWater(k,t),pond=drain?ss(0,3,(k*DAY-drain)/YEAR):0;let P=rain;
+    if(T<.3){snow+=P;P=0}else{const q=Math.min(snow,3.5*(T-.3)*f+P*.3);snow-=q;P+=q}
+    const E=snow>2?0:f*demand(k,T),ks=clamp((HOLDS-lack)/(HOLDS*.5));top=clamp(top+P-1.3*E,0,12);
+    lack+=E*ks-P;const over=Math.max(0,-lack);lack=Math.max(0,lack);table=(table+over)*Math.exp(-f/55);const up=ss(15,85,table);
+    // the hollow: rain on it, wet ground running into it, cloudbursts, and an old drain once it has given way
+    let come=P+over*4+Math.max(0,P-14)*1.2+pond*f*(3+4*up);if(h<=0){const q=Math.min(come,bed);bed-=q;come-=q}
+    h+=come;const go=(1.15*E*(ice>.5?.1:1)+f*lerp(13,.7,up)*(1-.8*pond));if(h>go)h-=go;else{bed=Math.min(45,bed+(h<=0?E*.8+f*.4*(1-up):0));h=0}h=Math.min(h,BRIM);
+    ice=clamp(ice*(T>1.5?.25:.9)+f*(T<0?-T*.16:-T*.1),0,1);
+    line=Math.max(h,line-f*(T>7?1.7:.4));mud=clamp(mud+f*(h>12?1/22:T>7?-(.4+.6*ks)/38:0));
+    crack=clamp(crack+(h>0||P>6?-f*.3-P*.03:bed>10&&T>8?f*ss(8,34,bed)/11:-P*.03));
+    const dry=ss(.25,.85,1-ks);brown+=(dry-brown)*Math.min(1,f/(dry>brown?13:T>7?17:70));vig+=(ks*clamp((T-4)/11)-vig)*f/28;
+    silt=silt*Math.exp(-f/2.5)+.8*ss(6,28,P)*(h>0?1:0);green+=((h>15?clamp((T-13)/6):0)-green)*f/11}
+  const o={lack,table,h,ice:h>5?ice:0,line:line/1000,mud,crack,brown:self.__brown??brown,vig,top:top/12,silt:clamp(silt),green,usual:[.23,.18,.27,.42,.57,.68,.67,.62,.61,.56,.53,.39][new Date(t).getUTCMonth()],moist:clamp(1-lack/HOLDS),bedWet:h>0?1:clamp(1-bed/14),pond:drain?ss(0,3,(t-drain)/YEAR):0};soilMemo.set(key,o);return o}
+function water(t){const q=soil(t);return{fill:clamp(q.h/BRIM),ice:q.ice,pond:q.pond,level:q.h/1000}}
 const waterAt=t=>{const o=self.__water?{fill:1,ice:self.__ice||0,pond:self.__pond||0,level:HOL.deep*(self.__water)}:water(t);return o};
 
 // ---------- Small things: soil, stones, casts, plants, leaves, fungi ----------
@@ -1465,7 +1505,7 @@ function build(t){
   // hedgerow leaves
   const bl=leafAmt(s.d,.2),bs=(bl*24|0);if(BG.sig!==bs){BG.sig=bs;for(const b of BG){const e=b===BG[2]?leafAmt(s.d,.0):bl;fillInst(b.leaf,instBuf(b.L,b===BG[2]?1.15:1.75,q=>{const v=clamp(e*1.7-q.j*.7);return v>.05?.5+.5*v:0}));fillInst(b.twig,instBuf(b.L,b===BG[2]?1.3:2.0,()=>1))}}
   const Hv=Math.max(1,H),c=Hv*lerp(.36,.5,ss(1,4,H)),fov=38,asp=()=>cv.width/cv.height;
-  const cr=oakM.R||0;Sc={t,L,s,H,D,snow,frost,wet,lf,au,fresh,marc,c,fov,reg:Math.max(3.2,H*.62+3,cr*1.12+2),dist:()=>Math.max(Hv/(2*Math.tan(fov/2*rad))*1.3,cr*2.15/(2*Math.tan(fov/2*rad)*Math.max(.5,asp()))),eyeY:lerp(.56,1.68,ss(.9,3.2,H)),n:0,eco,water:waterAt(t)};{const w=Sc.water;Sc.wat=[HOL.x,landJS(HOL.x,HOL.z)+w.level,HOL.z,w.fill>.02?w.pond:-1]}
+  const cr=oakM.R||0;Sc={t,L,s,H,D,snow,frost,wet,lf,au,fresh,marc,c,fov,reg:Math.max(3.2,H*.62+3,cr*1.12+2),dist:()=>Math.max(Hv/(2*Math.tan(fov/2*rad))*1.3,cr*2.15/(2*Math.tan(fov/2*rad)*Math.max(.5,asp()))),eyeY:lerp(.56,1.68,ss(.9,3.2,H)),n:0,eco,water:waterAt(t),land:soil(t)};{const q=Sc.land;Sc.uLand=[q.brown,q.top,q.crack,q.bedWet];Sc.uBed=[landJS(HOL.x,HOL.z)+q.line,q.mud*(1-Sc.water.pond*.4)]}{const w=Sc.water;Sc.wat=[HOL.x,landJS(HOL.x,HOL.z)+w.level,HOL.z,w.fill>.02?w.pond:-1]}
   const m3=(a,b,k)=>mix(a,b,k);
   Sc.col={C0:m3(m3([.060,.108,.022],[.115,.150,.030],fresh*.8),[.17,.095,.045],marc),C1:m3(m3([.098,.160,.034],[.150,.140,.045],fresh*.8),[.12,.066,.032],marc),C2:[.31,.150,.030],
     G0:m3([.092,.108,.040],[.078,.132,.030],s.gr),G1:m3([.175,.175,.075],[.185,.225,.060],s.gr),B0:m3([.052,.092,.020],[.10,.14,.03],fresh*.6),B1:m3([.086,.138,.034],[.13,.15,.04],fresh*.6)};
@@ -1496,8 +1536,10 @@ function shadowStep(k){stamp++;gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.di
   evenLight();gl.disable(gl.POLYGON_OFFSET_FILL)}
 
 // ---------- One sample of the picture ----------
+// Warm, wet weeks bring the grass on, and dry ones hold it back
+const lush=()=>1+clamp((Sc.land.vig-Sc.land.usual)*.6,-.16,.2);
 const reach=g=>g.r*(g===GR[3]?Math.min(1.6,zoom):Math.pow(zoom,.9));
-const grassU=(g,i)=>({uBand:i===undefined?[0,0,0,0]:[i?reach(GR[i-1])*.62:-2,i?reach(GR[i-1])*.97:-1,reach(g)*.62,reach(g)*.97],uH:.115*Sc.s.gh*Sc.field.tall,uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uWat:Sc.wat,uSnowV:Sc.snow,uWidth:g.w,uWind:Sc.wind});
+const grassU=(g,i)=>({uBand:i===undefined?[0,0,0,0]:[i?reach(GR[i-1])*.62:-2,i?reach(GR[i-1])*.97:-1,reach(g)*.62,reach(g)*.97],uLand:Sc.uLand,uBed:Sc.uBed,uH:.115*Sc.s.gh*Sc.field.tall*lush(),uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uWat:Sc.wat,uSnowV:Sc.snow,uWidth:g.w,uWind:Sc.wind});
 let zoom=1;const lens=()=>Math.tan(Sc.fov/2*rad)/zoom; // half the height of the view, at arm's length
 let yaw=null,pit=null; // pit: how far the eye looks down, in degrees. Below zero it looks up.
 const level=()=>lerp(11,-Math.asin(clamp((Sc.c-1.68)/Sc.dist(),-.9,.9))/rad,ss(.9,3.4,Sc.H));
@@ -1507,12 +1549,12 @@ function camera(){if(pit===null)pit=self.__pit??level();const D=Sc.dist(),lo=ler
   const e=[-h[0]*hd,y,-h[1]*hd],x=V.norm(V.cross(f,[0,1,0])),v=V.cross(x,f);return{e,f,x,y:v,d:Math.max(.6,Math.hypot(hd,y-Sc.c))}}
 // Half the sweep of compass directions the view takes in
 function sweep(C,tx,ty){const fl=Math.hypot(C.f[0],C.f[2]);if(Math.abs(C.f[1])>Math.cos(Math.atan(Math.hypot(tx,ty))+.05))return Math.PI;let m=0;for(const a of[-1,1])for(const b of[-1,1]){const x=C.f[0]+C.x[0]*tx*a+C.y[0]*ty*b,z=C.f[2]+C.x[2]*tx*a+C.y[2]*ty*b;m=Math.max(m,Math.acos(clamp((x*C.f[0]+z*C.f[2])/(Math.hypot(x,z)*fl||1),-1,1)))}return m}
-const groundU=()=>({uG0:Sc.col.G0,uG1:Sc.col.G1,uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uWat:Sc.wat,uGrassR:80,uPr:Sc.life.pu,uPrN:Sc.life.pn,uLitter:(1-Sc.snow)*(Sc.s.a>4?ss(300,335,Sc.s.d)+ss(110,40,Sc.s.d)*.7:.0),uLit:[.17,.095,.04]});
+const groundU=()=>({uLand:Sc.uLand,uBed:Sc.uBed,uG0:Sc.col.G0,uG1:Sc.col.G1,uBare:Sc.bare,uSprout:Sc.sprout,uShade:Sc.shade,uWat:Sc.wat,uGrassR:80,uPr:Sc.life.pu,uPrN:Sc.life.pn,uLitter:(1-Sc.snow)*(Sc.s.a>4?ss(300,335,Sc.s.d)+ss(110,40,Sc.s.d)*.7:.0),uLit:[.17,.095,.04]});
 // The maps of the field, made a strip at a time between samples. A: height, grass kept, patchiness, tint. C and F: colour near and far. N: slope.
 const Maps=(()=>{const n=Q.grass<1?768:1024,mk=(f,mip)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,mip?Math.floor(Math.log2(n))+1:1,f,n,n,LEV.length);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,a,b);const x=mip&&gl.getExtension('EXT_texture_filter_anisotropic');if(x)gl.texParameterf(gl.TEXTURE_2D_ARRAY,x.TEXTURE_MAX_ANISOTROPY_EXT,4);return t};
   const M={n,A:mk(gl.RGBA16F),C:mk(gl.RGBA8,1),F:mk(gl.RGBA8,1),N:mk(gl.RGBA8,1),ready:false,sig:'',at:0,strips:4};
   M.f=LEV.map((_,l)=>{const b=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,b);[M.A,M.C,M.F,M.N].forEach((t,i)=>gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,t,0,l));gl.drawBuffers([0,1,2,3].map(i=>gl.COLOR_ATTACHMENT0+i));return b});gl.bindFramebuffer(gl.FRAMEBUFFER,null);return M})();
-const mapSig=()=>[dayIx(Sc.t),Sc.snow,Sc.frost,Sc.wet,Sc.mound,Sc.bare,Sc.sprout,Sc.water.level,Sc.life.pn,...Sc.col.G0].map(v=>+(+v).toFixed(2)).join();
+const mapSig=()=>[dayIx(Sc.t),Sc.snow,Sc.frost,Sc.wet,Sc.mound,Sc.bare,Sc.sprout,Sc.water.level,Sc.life.pn,...Sc.uLand,Sc.uBed[0]*3,Sc.uBed[1],...Sc.col.G0].map(v=>+(+v).toFixed(2)).join();
 // Do one strip if the field has changed since the maps were made. True if it did some work.
 function mapStep(){if(!LATER.every(ready))return false;stamp++;if(Maps.at===0){const s=mapSig();if(s===Maps.sig)return false;Maps.sig=s}
   const l=Maps.at/Maps.strips|0,j=Maps.at%Maps.strips,h=Maps.n/Maps.strips,E=LEV[l],C=camera();gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);use(P_.bake);
@@ -1539,7 +1581,7 @@ function sample(R,n,vkey,turning){const lo=turning||1;stamp++;
     set(T);const tn=.85+.3*q.c,sp=q.sp,may=sp===3?ss(121,133,Sc.s.d)*ss(160,149,Sc.s.d)*(.45+.55*q.c):sp===4?ss(75,84,Sc.s.d)*ss(108,98,Sc.s.d):0;const wh=c=>mix(c.map(v=>v*tn),[.62,.62,.55],may*.8);const turnK=sp===1?ss(262,296,Sc.s.d):sp===0?ss(284,320,Sc.s.d):ss(270,308,Sc.s.d);
     set({...T,uSz:sz,uC0:wh(co.B0),uC1:mix(wh(co.B1),co.B1.map(v=>v*tn),.55),uC2:[[.24,.11,.03],[.36,.30,.05],[.42,.25,.035],[.24,.10,.03],[.26,.16,.04]][sp],uTurn:clamp(turnK*1.1),uVein:0,uDead:0,uAO:.75,uCrown:[q.x,b.H*w*.58,q.z,Math.max(b.R,b.H*.5)*w*.95],uFar:1});if(b.leaf.c)drawSome(b.leaf,n*b.leaf.c/b.L.length);else if(sp===4&&may>.1){set({uSz:sz*.7});drawSome(b.twig,n)}if(Sc.lf<.75){set({uC0:mix([.075,.06,.05],[.55,.55,.5],sp===4?may*.7:0),uC1:[.09,.075,.06],uC2:[.1,.08,.06],uDead:1});drawSome(b.twig,n)}}
   const maps=turning&&Maps.ready;if(maps)[Maps.A,Maps.C,Maps.F,Maps.N].forEach((t,i)=>tex(4+i,t,gl.TEXTURE_2D_ARRAY));if(maps)Object.assign(U,{uMapA:4,uMapC:5,uMapF:6,uMapN:7});
-  use(maps?P_.grassQ:P_.grass);set({...U,uG0:co.G0,uG1:co.G1,uDeadG:clamp(Sc.s.dry+.18*Sc.field.rough)});set({uCamP:C.e});GR.forEach((g,i)=>{const u=grassU(g,i);u.uWidth*=Math.pow(lo,i>1?-.4:-.6);set(u);thin(g.m,lo)});
+  use(maps?P_.grassQ:P_.grass);set({...U,uG0:co.G0,uG1:co.G1,uDeadG:clamp(Sc.s.dry*lerp(1.1,.85,Sc.land.moist)+.18*Sc.field.rough)});set({uCamP:C.e});GR.forEach((g,i)=>{const u=grassU(g,i);u.uWidth*=Math.pow(lo,i>1?-.4:-.6);set(u);thin(g.m,lo)});
   const life=Sc.life;use(P_.thing);for(const k of life.list){set({...U,uLens:[C.e[0],0,C.e[2],k.air?0:.75],uWind:k.sway?Sc.wind.map(v=>v*k.sway):[0,0],uSit:k.sit||[0,0,0],uVary:k.vary??.3,uMot:k.mot??60,uSol:0,...(k.air?{uSnow:0,uFrost:0}:{uSnow:Sc.snow,uFrost:Sc.frost})});if(lo<1&&k.m.c*k.m.n>9e4)drawSome(k.m,k.m.c*Math.max(lo,.3));else draw(k.m)}
   if(life.fur.length){use(P_.fur);for(const k of life.fur){const dx=k.T[0]-C.e[0],dz=k.T[2]-C.e[2],l=Math.hypot(dx,dz);if(l>3&&Math.acos(clamp((dx*fz[0]+dz*fz[1])/(l*fl),-1,1))>hx+Math.atan(1.3/l))continue;const ns=Math.max(4,Math.round(k.n*Math.min(lo<.5?.5:1,3.5*k.len*R.h/(l*ty*2*9)))),m=k.mf&&(turning||l>16*zoom||R.w<700)?k.mf:k.m;set({...U,...furU(k),uShells:ns});gl.bindVertexArray(m.a);gl.drawElementsInstanced(gl.TRIANGLES,m.n,gl.UNSIGNED_INT,0,ns)}}
   if(life.dew>.02&&lo>.6){use(P_.dew);set({...U,...grassU(GR[0],0),uCamP:C.e,uDew:life.dew,uPxM:R.h*.5/ty});const m=GR[0].m;if(m.c){gl.bindVertexArray(m.a);gl.drawElementsInstanced(gl.POINTS,m.n,gl.UNSIGNED_INT,0,m.c)}}
@@ -1548,7 +1590,7 @@ function sample(R,n,vkey,turning){const lo=turning||1;stamp++;
   {const far=life.fur.filter(k=>k.sh&&Math.hypot(k.T[0],k.T[2])>Sc.reg*1.15);if(far.length){const lum=v=>v[0]*.3+v[1]*.6+v[2]*.1,sy=Math.max(.02,L.dir[1]),part=clamp(lum(L.E)*sy/Math.max(1e-9,lum(L.tot))),hz=Math.hypot(L.dir[0],L.dir[2])||1,D=[-L.dir[0]/hz,-L.dir[2]/hz],run=Math.min(7,hz/sy);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.SRC_COLOR);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-3,-30);use(P_.shade);set(U);for(const k of far){const s=k.T[3],[w,hh,ln]=k.sh.map(v=>v*s),f=[Math.sin(k.a),Math.cos(k.a)];set({uAt:[k.T[0],k.T[2]],uAx:[f[0]*ln*1.25,f[1]*ln*1.25,-f[1]*w*1.7,f[0]*w*1.7],uK:.5});draw(shadeM);if(part>.05){const q=Math.abs(f[0]*D[0]+f[1]*D[1]),half=Math.hypot(ln*q,w*(1-q))+hh*run*.5,wd=Math.hypot(ln*Math.sqrt(1-q*q),w*q);set({uAt:[k.T[0]+D[0]*hh*run*.5,k.T[2]+D[1]*hh*run*.5],uAx:[D[0]*half*1.12,D[1]*half*1.12,-D[1]*wd*1.25,D[0]*wd*1.25],uK:part*.85});draw(shadeM)}}
     gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.BLEND);gl.depthMask(true)}}
-  if(Sc.wat[3]>-.5){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);use(P_.water);set({...U,uWat:Sc.wat,uIce:Sc.water.ice,uWind:Sc.wind});draw(waterM);gl.disable(gl.BLEND)}
+  if(Sc.wat[3]>-.5){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);use(P_.water);set({...U,uWat:Sc.wat,uIce:Sc.water.ice,uMurk:[Sc.land.silt,Sc.land.green],uWind:Sc.wind});draw(waterM);gl.disable(gl.BLEND)}
   use(P_.sky);set({...U,uCam:new Float32Array([...C.x,...C.y,...V.mul(C.f,-1)]),uTan:[tx,ty],uJit:[-jx*tx,-jy*ty],uDisc:L.disc,uBodyDir:L.dir,uBodySun:L.bodySun,uBodyR:L.bodyR,uIsMoon:L.isMoon?1:0,uCover:clamp(L.w.cloud*1.02),uGrey:L.grey,uTreeC:L.tot.map((v,i)=>v*[.018,.022,.012][i]),uNS:turning?Math.max(6,Math.round(18*Math.sqrt(lo)*.75)):18,uSeed:(n%256)/256,uDrift:(Sc.t%(40*DAY))/1000*(3+L.w.wind*9)%200000,uGal:Sc.gal,uMW:Sc.mw,uBow:Sc.bow,uHalo:Sc.halo,uAur:Sc.aur});gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
   if(starM.m&&L.starK>0){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.DST_ALPHA,gl.ONE,gl.ZERO,gl.ONE);gl.depthMask(false);use(P_.star);set({uVP:VP0,uPx:Math.max(1.2,R.h/900),uK:L.starK*L.night*Math.pow(1-L.w.cloud,.35)*30});gl.bindVertexArray(starM.m.a);gl.drawArrays(gl.POINTS,0,starM.m.n);gl.disable(gl.BLEND);gl.depthMask(true)}
   if(Sc.fall>.01){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);use(P_.fall);set({...U,uWind:Sc.wind.map(v=>v*2.2),uKind:Sc.falls,uPxW:2*ty/R.h,uCamP:C.e});gl.bindVertexArray(fallM.a);gl.drawElements(gl.TRIANGLES,6*Math.floor(fallM.n/6*Math.min(1,Sc.fall)),gl.UNSIGNED_INT,0);gl.disable(gl.BLEND);gl.depthMask(true)}}
@@ -1568,7 +1610,7 @@ const expo=()=>1-lerp(.26*ss(8,2,Sc.H),.72,Sc.L.night)*ss(4,-38,pit??0)+.42*ss(1
 function prepare(t){build(t);Sc.field=fieldNow(t);{const q=settled(t);Sc.cover=q.cover;Sc.mound=q.heap<.03?0:q.heap}Sc.stick=t<Date.UTC(2034,1,19);Sc.bare=Math.max(.004,.21*Math.pow(1-Sc.cover,.8),Sc.D*1.05+.05*ss(.02,.15,Sc.D));Sc.sprout=.62*ss(.07,.7,Sc.cover)*(1-ss(.05,.3,Sc.D));Sc.shade=[.6*ss(7,15,Sc.H),Math.max(1,oakM&&oakM.R||1)];if(self.__fov)Sc.fov=self.__fov;if(yaw===null)yaw=Sc.L.az+(self.__yaw??-38);
   const L=Sc.L,w=L.w,n=dayNo(t),sd=daySeed(n),a=.4+1.1*(noise(t/DAY/1.7,77)-.5)*TAU;Sc.wind=[Math.cos(a)*(.06+.62*w.wind),Math.sin(a)*(.06+.62*w.wind)];
   // mist gathers low on still, clear, cold mornings; bows need sun and showers; haloes need thin ice cloud
-  const sun=L.k.sun.alt;Sc.mist=(w.wind<.42&&w.cloud<.6&&w.wet<.1&&sun<11&&sun>-20&&hash(sd,5)<.5?.05*ss(.42,.1,w.wind)*(1-ss(4,11,sun)):0);
+  const sun=L.k.sun.alt;Sc.mist=(w.wind<.42&&w.cloud<.6&&w.wet<.1&&sun<11&&sun>-20&&hash(sd,5)<.5?.05*ss(.42,.1,w.wind)*(1-ss(4,11,sun))*lerp(.55,1.25,Sc.land.top):0);
   Sc.bow=L.useSun&&sun>1&&sun<41&&w.wet>.04&&w.cloud<.88?clamp(w.wet*3)*ss(.88,.6,w.cloud):0;Sc.halo=L.useSun&&sun>3&&w.cloud>.12&&w.cloud<.7&&w.wet<.05&&hash(sd,6)<.16?1:0;
   Sc.fall=w.wet<.08?0:clamp((w.wet-.05)*1.1);Sc.falls=w.temp<1.2?1:0;
   const dk=ss(-9,-15,sun),oc=1-ss(.5,.9,w.cloud);Sc.mw=1.5e-7*L.ex*4.2*dk*oc;Sc.aur=hash(daySeed(dayNo(t+DAY/2)),7)<.008*(1+.6*Math.cos(TAU*(t-Date.UTC(2024,9,1))/(11*YEAR)))||self.__aur?1.5e-7*L.ex*9*dk:0;
@@ -1653,9 +1695,9 @@ cv.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey){if(e.key==='+'||e.k
 addEventListener('hashchange',()=>{readHash();poke();yaw=null;pit=null;stale=true});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),1500)});
 // A window can stay open for years. Every half hour, and when it comes back into view, it asks which version is up and reloads if it is behind.
-const BUILD='c38129c33481';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
+const BUILD='dc8fbb216bbd';let asked=0;async function latest(e){if(!/^https?:$/.test(location.protocol)||document.hidden||e!==1&&Date.now()-asked<6e5)return;asked=Date.now();try{const r=await fetch('version.txt?'+asked,{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[0-9a-f]{12}$/.test(v)||v===BUILD)return;
   const k='oak-reload',l=JSON.parse(sessionStorage.getItem(k)||'[0,0]'),now=Date.now();if(l[0]===v&&now-l[1]<9e5)return;sessionStorage.setItem(k,JSON.stringify([v,now]));await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
-self.oak3={P_,flockOf,LATER,allReady,get zoom(){return zoom},set zoom(v){zoom=zoomTo=v},Maps,mapStep,Blow,newFlight,setOff,stepLeaf,blowStep,settled,ecoYear,ecoAt,water,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w,ease,zoom,maps:Maps.ready}},gl,Q};
+self.oak3={P_,flockOf,LATER,allReady,get zoom(){return zoom},set zoom(v){zoom=zoomTo=v},Maps,mapStep,Blow,newFlight,setOff,stepLeaf,blowStep,settled,ecoYear,ecoAt,water,soil,robinLook,MARKS,REC,CLIM,realWx,BUILD,latest,guests,present,lately,dayNo,camera,beast,get pit(){return pit},set pit(v){pit=v},fieldNow,fieldYears,USES,oakNow,GROW,table,gained,carry,get vp(){return quick&&quick.vp},quickRigOf,accTex,KNOWN,turnTime,roundOf,oakAge,shootDay,pace,prepare,sample,accumulate,show,shadowStep,rig,get Sc(){return Sc},get oakM(){return oakM},get yaw(){return yaw},set yaw(v){yaw=v},get state(){return{n,ms,w:cv.width,moving,quick:quick&&quick.w,ease,zoom,maps:Maps.ready}},gl,Q};
 if(!self.__still){latest();setInterval(latest,18e5);document.addEventListener('visibilitychange',latest)}
 if(!self.__still){fresh=()=>{if(fixed===null||fixed<=Date.now())due=true};weatherLoop();climateLoop();fateLoop();requestAnimationFrame(frame)}
 
